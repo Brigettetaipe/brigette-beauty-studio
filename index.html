@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Brigette Taipe — Estudio de Belleza Integral 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- Minimalist Top Brand Bar -->
+    <header class="top-bar">
+      <div class="brand-mark">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>BRIGETTE TAIPE</h1>
+          <p>Estudio de Belleza Integral</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="hint-pill" id="scroll-hint">
+          <span>Desliza horizontalmente o usa la rueda del ratón</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </div>
+        <button class="btn-outline" id="btn-overview">Vista General</button>
+      </div>
+    </header>
+
+    <!-- Hover Tooltip -->
+    <div id="hover-tooltip" class="hover-tooltip hidden">
+      <span id="tooltip-tag" class="tooltip-tag"></span>
+      <strong id="tooltip-title"></strong>
+    </div>
+
+    <!-- Interactive Detail Card (appears when clicking 3D elements) -->
+    <aside id="detail-card" class="detail-card hidden" aria-live="polite">
+      <button id="close-card" class="close-btn" aria-label="Cerrar detalle">&times;</button>
+      <span id="card-category" class="card-category"></span>
+      <h2 id="card-title"></h2>
+      <p id="card-description"></p>
+      <ul id="card-list" class="card-list"></ul>
+    </aside>
+
+    <!-- Bottom Horizontal Zone Navigation -->
+    <nav class="zone-nav" aria-label="Zonas del estudio">
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+      <div class="zone-buttons">
+        <button class="zone-btn active" data-zone="reception">
+          <span class="zone-num">01</span>
+          <span class="zone-name">Recepción, Trofeos &amp; Estudios</span>
+        </button>
+        <button class="zone-btn" data-zone="waiting">
+          <span class="zone-num">02</span>
+          <span class="zone-name">Espera, TV &amp; Comida</span>
+        </button>
+        <button class="zone-btn" data-zone="styling">
+          <span class="zone-num">03</span>
+          <span class="zone-name">Estilismo &amp; Habilidades</span>
+        </button>
+        <button class="zone-btn" data-zone="wash">
+          <span class="zone-num">04</span>
+          <span class="zone-name">Lavado &amp; Insumos</span>
+        </button>
+        <button class="zone-btn" data-zone="services">
+          <span class="zone-num">05</span>
+          <span class="zone-name">Manicura &amp; Cabina</span>
+        </button>
+      </div>
+    </nav>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
