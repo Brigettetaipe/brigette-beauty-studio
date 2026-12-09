@@ -6,8 +6,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { INTERACTIVE_ITEMS, ZONES, ZONE_INFO, PROFILE } from './data/studioData.js';
-import { createMaterials } from './scene/materials.js';
+import { createMaterials, ajustarLeds } from './scene/materials.js';
 import { buildArchitecture, ROOM } from './scene/architecture.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { calidad, compartirMateriales, juntarEstaticos, sombrasDeContacto } from './calidad/calidad.js';
 import { enableShadows } from './scene/kit.js';
 import { buildReceptionZone } from './scene/zones/receptionZone.js';
 import { buildWaitingZone } from './scene/zones/waitingZone.js';
@@ -54,12 +56,14 @@ async function loadFonts() {
 
 async function boot() {
   await loadFonts();
+  setLoad(0.04);
+  // Nivel de calidad (alto, medio o bajo) según el aparato: ver src/calidad/calidad.js
+  await calidad.iniciar();
   setLoad(0.08);
 
   const canvas = $('scene');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const dpr = Math.min(window.devicePixelRatio, mobile ? 1.6 : 2);
-  renderer.setPixelRatio(dpr);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: calidad.ajustes.antialias, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(calidad.pixelRatio());
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 0.95;
@@ -71,18 +75,23 @@ async function boot() {
   scene.fog = new THREE.Fog('#F5F1EC', 45, 130);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = 0.46;
 
   const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
 
-  // Luces: cielo cálido, luz principal desde el frente y luces cálidas por zona
-  const hemi = new THREE.HemisphereLight('#FFF6EE', '#D9C3B6', 0.6);
+  // Luces: solo 3 reales (cielo, sol con sombra y relleno cálido desde el frente).
+  // Lo que brilla (LEDs, lámparas, pantallas) usa materiales emisivos, no luces.
+  const HEMI = 0.7;
+  const hemi = new THREE.HemisphereLight('#FFF6EE', '#D9C3B6', HEMI);
   scene.add(hemi);
   const key = new THREE.DirectionalLight('#FFF0DF', 1.75);
   key.castShadow = true;
-  key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
-  key.shadow.camera.left = -13;
-  key.shadow.camera.right = 13;
+  // La sombra cubre todo el salón de una vez y se calcula una sola vez (sombras congeladas)
+  const cx = (ROOM.x0 + ROOM.x1) / 2;
+  key.position.set(cx - 5, 10.5, 8);
+  key.target.position.set(cx, 0, -1.2);
+  key.shadow.camera.left = -24.5;
+  key.shadow.camera.right = 26;
   key.shadow.camera.top = 9;
   key.shadow.camera.bottom = -6;
   key.shadow.camera.near = 1;
@@ -90,12 +99,11 @@ async function boot() {
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.025;
   key.shadow.radius = 4;
+  key.shadow.mapSize.set(2048, 1024);
   scene.add(key, key.target);
-  [-11, -1, 8.6, 16, 25].forEach((x) => {
-    const p = new THREE.PointLight('#FFE3C8', mobile ? 4 : 4.5, 10, 1.6);
-    p.position.set(x, 3.9, 0.6);
-    scene.add(p);
-  });
+  const fill = new THREE.DirectionalLight('#FFE3C8', 0.7);
+  fill.position.set(2, 3, 10);
+  scene.add(fill);
 
   // ---------- Objetos interactivos ----------
   const interactables = [];
@@ -110,38 +118,53 @@ async function boot() {
     interactables.push(obj);
   }
   const updaters = [];
-  const mats = createMaterials({ mobile });
-  const ctx = { scene, mats, register, updaters, mobile };
+  const mats = createMaterials();
+  const apoyos = []; // muebles y personajes que llevan sombra falsa en calidad baja
+  const ctx = { scene, mats, register, updaters, mobile, apoyos };
 
-  const arch = buildArchitecture(scene, mats, { mobile });
+  const arch = buildArchitecture(scene, mats);
   arch.traverse((o) => o.userData.update && updaters.push(o.userData.update));
   setLoad(0.22);
   await tick();
-  buildReceptionZone(ctx);
+  const zonas = [];
+  zonas.push(buildReceptionZone(ctx));
   setLoad(0.38);
   await tick();
-  buildWaitingZone(ctx);
+  zonas.push(buildWaitingZone(ctx));
   setLoad(0.52);
   await tick();
-  buildStylingZone(ctx);
+  zonas.push(buildStylingZone(ctx));
   setLoad(0.66);
   await tick();
-  buildWashZone(ctx);
+  zonas.push(buildWashZone(ctx));
   setLoad(0.78);
   await tick();
-  buildServicesZone(ctx);
+  zonas.push(buildServicesZone(ctx));
   setLoad(0.88);
   await tick();
   enableShadows(scene);
+  const polvo = arch.getObjectByName('polvo');
+  if (polvo) calidad.registrarExtra(polvo, 'alto');
+  scene.traverse((o) => o.userData.extra && calidad.registrarExtra(o, 'medio'));
 
-  // Resaltado al pasar el mouse: clonamos materiales (salvo los que ya brillan)
+  // ---------- Optimización (ver AGENTS.md → Rendimiento) ----------
+  // Sombras falsas bajo muebles y personajes (solo se ven en calidad baja, sin sombras reales)
+  const manchas = sombrasDeContacto(apoyos, { opacidad: 0.3 });
+  optimizarEscena(scene, arch, zonas, interactables);
+  scene.add(calidad.registrarSoloBajo(manchas));
+
+  // Resaltado al pasar el mouse: clonamos materiales (salvo los que ya brillan),
+  // uno por material dentro de cada objeto
   interactables.forEach((obj) => {
     const list = [];
+    const clones = new Map();
     obj.traverse((o) => {
       if (!o.isMesh || !o.material || o.isSprite) return;
       const swap = (m) => {
         if (!m.emissive || m.emissiveIntensity > 0.01 && m.emissive.getHex() !== 0) return m;
+        if (clones.has(m)) return clones.get(m);
         const c = m.clone();
+        clones.set(m, c);
         list.push(c);
         return c;
       };
@@ -172,21 +195,44 @@ async function boot() {
   let hovered = null;
   function setHighlight(obj, on) {
     if (!obj) return;
+    if (obj.userData.silueta) obj.userData.silueta.visible = on;
     obj.userData.hl.forEach((m) => {
       m.emissive.copy(on ? hlColor : new THREE.Color(0, 0, 0));
       m.emissiveIntensity = on ? 0.16 : 0;
     });
   }
 
-  // Postproceso: bloom suave solo en escritorio
+  // Postproceso: brillo suave (bloom) solo en calidad alta
   let composer = null;
-  if (!mobile) {
-    const rt = new THREE.WebGLRenderTarget(window.innerWidth * dpr, window.innerHeight * dpr, { type: THREE.HalfFloatType, samples: 4 });
+  function crearComposer() {
+    const pr = calidad.pixelRatio();
+    const rt = new THREE.WebGLRenderTarget(window.innerWidth * pr, window.innerHeight * pr, { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.45, 1.45));
     composer.addPass(new OutputPass());
   }
+  const maxTex = renderer.capabilities.maxTextureSize;
+  function aplicarCalidad(a) {
+    if (a.brillo && !composer) crearComposer();
+    if (composer) composer.setPixelRatio(calidad.pixelRatio());
+    ajustarLeds(mats, a.brillo);
+    // sin el entorno (calidad baja usa materiales simples) el salón necesita más luz de cielo
+    hemi.intensity = a.materialesBaratos ? HEMI + 0.9 : HEMI;
+    // sombra del sol: alto 4096×2048 para todo el salón (igual nitidez que antes), medio la mitad
+    if (a.sombras === 'reales') {
+      const [w, h] = calidad.nivel === 'alto' && maxTex >= 4096 ? [4096, 2048] : [2048, 1024];
+      if (key.shadow.mapSize.x !== w || key.shadow.mapSize.y !== h) {
+        key.shadow.mapSize.set(w, h);
+        if (key.shadow.map) {
+          key.shadow.map.dispose();
+          key.shadow.map = null;
+        }
+      }
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+  calidad.conectar({ renderer, scene, alCambiar: aplicarCalidad, luzBaja: 0 });
   renderer.compile(scene, camera);
   setLoad(1);
 
@@ -412,7 +458,8 @@ async function boot() {
   const clock = new THREE.Clock();
   let viewShift = 0;
   const proj = new THREE.Vector3();
-  function frameLoop() {
+  function frameLoop(time) {
+    if (!calidad.cuadro(time)) return; // respeta el límite de cuadros por segundo del nivel
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
     const f = framing();
@@ -429,14 +476,6 @@ async function boot() {
     viewShift += (wantShift - viewShift) * k;
     if (viewShift > 0.002) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, viewShift * window.innerHeight, window.innerWidth, window.innerHeight);
     else if (camera.view && camera.view.enabled) camera.clearViewOffset();
-    // la luz principal y su sombra siguen a la cámara
-    const sx = overview ? 6.9 : cur.lx;
-    key.position.set(sx - 5, 10.5, 8);
-    key.target.position.set(sx, 0, -1.2);
-    const wide = overview ? 2.3 : 1;
-    key.shadow.camera.left = -13 * wide;
-    key.shadow.camera.right = 13 * wide;
-    key.shadow.camera.updateProjectionMatrix();
 
     // zona activa según la posición
     if (!overview) {
@@ -484,7 +523,7 @@ async function boot() {
       if (visible) h.el.style.transform = `translate(${((proj.x + 1) / 2) * W}px, ${((1 - proj.y) / 2) * H}px)`;
     });
 
-    if (composer) composer.render();
+    if (composer && calidad.ajustes.brillo) composer.render();
     else renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(frameLoop);
@@ -509,8 +548,154 @@ async function boot() {
   enter.addEventListener('click', () => intro.classList.add('gone'));
   if (m) intro.classList.add('gone');
 
+  // Modo ligero: menos detalle para que vaya fluido en celulares sencillos (se recuerda)
+  const btnLigero = $('btn-ligero');
+  const pintarLigero = () => {
+    btnLigero.classList.toggle('on', calidad.modoLigero);
+    btnLigero.setAttribute('aria-pressed', String(calidad.modoLigero));
+  };
+  btnLigero.addEventListener('click', () => {
+    calidad.ponerModoLigero(!calidad.modoLigero);
+    pintarLigero();
+  });
+  pintarLigero();
+
   // Para pruebas y depuración
-  window.__estudio = { scene, camera, renderer, interactables, openDetail, goZone, discovered };
+  window.__estudio = { scene, camera, renderer, interactables, openDetail, goZone, discovered, calidad };
+}
+
+// Junta las piezas fijas para dibujar menos objetos por cuadro, sin cambiar cómo se ve.
+// - movil: grupos que se mueven enteros (aspas, emblemas, pétalos): se juntan solo por dentro.
+// - anima (Brigette, Docky, Boby): tienen partes que se mueven; solo sus partes rígidas se
+//   juntan entre ellas (userData.juntarDentro).
+// - los objetos que se pueden tocar reciben una silueta invisible con su forma exacta: con ella
+//   se detecta el toque y, al pasar el mouse, se enciende como velo rosa. Así sus piezas pueden
+//   juntarse con el resto de la zona.
+// - todo lo fijo se junta por tramos del salón (uno por zona), para que lo que queda fuera de
+//   la cámara no se dibuje.
+const CORTES = [-5.6, 4.05, 12.4, 20.75]; // entre las 5 zonas
+const _c = new THREE.Vector3();
+function tramoDe(o) {
+  if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  _c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+  return CORTES.filter((c) => _c.x >= c).length;
+}
+const movil = (o) => !!o.userData.movil;
+
+function optimizarEscena(scene, arch, zonas, interactables) {
+  compartirMateriales(scene);
+  colorEnVertices(scene);
+  scene.traverse((o) => (o.userData.juntarDentro || []).forEach((g) => juntarEstaticos(g, { excluir: (p) => p !== g && movil(p) })));
+  interactables.forEach(crearSilueta);
+  for (const raiz of [arch, ...zonas]) {
+    for (let t = 0; t <= CORTES.length; t++) {
+      juntarEstaticos(raiz, { excluir: (p) => movil(p) || (p.isMesh && tramoDe(p) !== t) });
+    }
+    juntarTransparentes(raiz);
+  }
+}
+
+const resalte = new THREE.MeshBasicMaterial({
+  color: '#F4B9C6',
+  transparent: true,
+  opacity: 0.2,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
+  toneMapped: false
+});
+function crearSilueta(obj) {
+  obj.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert();
+  const m4 = new THREE.Matrix4();
+  const geos = [];
+  obj.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    for (let p = o; p && p !== obj; p = p.parent) if (p.userData.movil || p.userData.anima) return;
+    const g = o.geometry;
+    const pos = g.index ? g.toNonIndexed().getAttribute('position') : g.getAttribute('position').clone();
+    const solo = new THREE.BufferGeometry();
+    solo.setAttribute('position', pos);
+    solo.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+    geos.push(solo);
+  });
+  if (!geos.length) return;
+  const geo = mergeGeometries(geos, false);
+  geos.forEach((g) => g.dispose());
+  const sil = new THREE.Mesh(geo, resalte);
+  sil.visible = false;
+  sil.renderOrder = 2;
+  sil.userData.noJuntar = true;
+  sil.userData.sinAbaratar = true;
+  obj.add(sil);
+  obj.userData.silueta = sil;
+}
+
+// Igual que juntarEstaticos, pero para piezas transparentes con el mismo material
+// (cortinas, repisas de vidrio), por tramo.
+function juntarTransparentes(raiz) {
+  raiz.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(raiz.matrixWorld).invert();
+  const m4 = new THREE.Matrix4();
+  const lotes = new Map();
+  raiz.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.material.transparent) return;
+    for (let p = o; p && p !== raiz.parent; p = p.parent) if (p.userData.movil || p.userData.anima || p.userData.noJuntar) return;
+    if (o.matrixWorld.determinant() < 0 || o.renderOrder !== 0) return;
+    const g = o.geometry;
+    const attrs = Object.keys(g.attributes).sort().join(',');
+    const k = [o.material.uuid, tramoDe(o), !!g.index, attrs].join('|');
+    if (!lotes.has(k)) lotes.set(k, []);
+    lotes.get(k).push(o);
+  });
+  for (const piezas of lotes.values()) {
+    if (piezas.length < 2) continue;
+    const geos = piezas.map((o) => o.geometry.clone().applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)));
+    const geo = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!geo) continue;
+    const malla = new THREE.Mesh(geo, piezas[0].material);
+    malla.userData.__juntado = true;
+    raiz.add(malla);
+    piezas.forEach((o) => o.parent.remove(o));
+  }
+}
+
+// Piezas del mismo material salvo el color pasan a compartir un material con el color
+// guardado en cada vértice: así se pueden juntar en una sola malla. Se ve igual.
+// No toca materiales con textura, transparentes, que brillan o marcados sinCompartir.
+function colorEnVertices(scene) {
+  const bases = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+    for (let p = o; p; p = p.parent) if (p.userData.noJuntar) return;
+    const m = o.material;
+    if (!m.isMeshStandardMaterial || m.emissiveMap || m.alphaMap || m.normalMap || m.vertexColors || m.transparent) return;
+    if (m.userData.sinCompartir || m.emissive.getHex() !== 0 || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+    // rugosidad redondeada a décimas: 0,6 y 0,65 no se distinguen
+    const key = [m.type, m.map ? m.map.uuid : '', Math.round(m.roughness * 10), m.metalness, m.side, m.flatShading, m.envMapIntensity, m.clearcoat, m.clearcoatRoughness, m.sheen, m.sheenRoughness, m.sheenColor && m.sheenColor.getHexString(), m.depthWrite, m.toneMapped, m.polygonOffset].join('|');
+    let base = bases.get(key);
+    if (!base) {
+      base = m.clone();
+      base.color.set('#ffffff');
+      base.vertexColors = true;
+      base.userData = {};
+      bases.set(key, base);
+    }
+    const g = o.geometry.clone();
+    const n = g.attributes.position.count;
+    const c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      c[i * 3] = m.color.r;
+      c[i * 3 + 1] = m.color.g;
+      c[i * 3 + 2] = m.color.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    o.geometry = g;
+    o.material = base;
+  });
 }
 
 boot().catch((err) => {

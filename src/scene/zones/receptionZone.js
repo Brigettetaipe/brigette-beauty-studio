@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { box, cyl, sph, torus, lathe, at, std, toTexture, softDot } from '../kit.js';
+import { box, cyl, sph, torus, lathe, at, std, phys, toTexture, softDot } from '../kit.js';
 import { signCanvas, diplomaCanvas, PALETTE } from '../materials.js';
 import { createBrigette } from '../characters.js';
 import { ROOM } from '../architecture.js';
 
 // Zona 01: Trofeos, Recepción con Brigette, Estudios y estante de productos
 export function buildReceptionZone(ctx) {
-  const { scene, mats, register, updaters } = ctx;
+  const { scene, mats, register, updaters, apoyos } = ctx;
   const zone = new THREE.Group();
   scene.add(zone);
   const wallZ = ROOM.back + 0.06;
@@ -14,13 +14,16 @@ export function buildReceptionZone(ctx) {
   // ---- Vitrina de trofeos ----
   const vitrine = trophyVitrine(mats);
   at(vitrine, -15.05, 0, -3.45, zone);
+  apoyos.push(vitrine);
   register(vitrine, 'trophies', 'Vitrina de Reconocimientos', 'Sección de Trofeos', { y: 2.62 });
 
   // ---- Recepción ----
   const reception = new THREE.Group();
   reception.position.set(-11.6, 0, -1.0);
   zone.add(reception);
-  reception.add(receptionDesk(mats));
+  const desk = receptionDesk(mats);
+  reception.add(desk);
+  apoyos.push(desk);
   const brigette = createBrigette(mats);
   at(brigette, 0, 0, -0.78, reception);
   updaters.push(brigette.userData.update);
@@ -63,11 +66,13 @@ export function buildReceptionZone(ctx) {
   register(d2, 'studiesBeauty', 'Títulos en Belleza Integral', 'Sección de Estudios', { y: 3.15 });
   const consoleT = studyConsole(mats);
   at(consoleT, -8.2, 0, -3.72, zone);
+  apoyos.push(consoleT);
   register(consoleT, 'reading', 'Biblioteca & Estudio', 'Lectura y Formación', { y: 1.55 });
 
   // ---- Estante de productos ----
   const retail = retailShelf(mats);
   at(retail, -5.85, 0, -3.78, zone);
+  apoyos.push(retail);
   register(retail, 'retail', 'Estante de Productos', 'Venta & Cuidado en Casa', { y: 2.75 });
 
   return zone;
@@ -153,7 +158,7 @@ function starAward(mats) {
     if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
-  const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 });
+  const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1, curveSegments: 4 });
   starGeo.center();
   const s = new THREE.Mesh(starGeo, mats.gold);
   at(s, 0, 0.53, 0, g);
@@ -165,7 +170,7 @@ function crystalAward(mats) {
   at(box(0.14, 0.05, 0.1, mats.blackMatte, 0.01), 0, 0.025, 0, g);
   const crystal = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.11, 0),
-    new THREE.MeshPhysicalMaterial({ color: '#F8E9F0', roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.7 })
+    phys({ color: '#F8E9F0', roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.7 })
   );
   crystal.scale.set(0.7, 1.6, 0.4);
   at(crystal, 0, 0.23, 0, g);
@@ -192,7 +197,7 @@ function receptionDesk(mats) {
   const W = 2.8;
   const H = 1.04;
   at(box(W, H, 0.8, mats.lacquer, 0.06), 0, H / 2, 0, g);
-  const fluteGeo = new THREE.CylinderGeometry(0.035, 0.035, H - 0.18, 10);
+  const fluteGeo = new THREE.CylinderGeometry(0.035, 0.035, H - 0.18, 6);
   const n = 30;
   const flutes = new THREE.InstancedMesh(fluteGeo, mats.lacquerBlush, n);
   const m = new THREE.Matrix4();
@@ -212,7 +217,7 @@ function receptionDesk(mats) {
   mono.rotation.x = Math.PI / 2;
   at(mono, 0, 0.58, 0.44, g);
   const tex = toTexture(monogramCanvas());
-  const plate = new THREE.Mesh(new THREE.CircleGeometry(0.185, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
+  const plate = new THREE.Mesh(new THREE.CircleGeometry(0.185, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
   at(plate, 0, 0.58, 0.462, g);
   return g;
 }
@@ -256,6 +261,7 @@ function coffeeCup(mats) {
     steam.add(s);
   }
   g.add(steam);
+  steam.userData.extra = true; // vapor: se oculta en calidad baja
   g.userData.update = (t) => {
     steam.children.forEach((s, i) => {
       const c = (t * 0.45 + i / 5) % 1;

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { box, cyl, sph, cap, torus, lathe, at, std, makeCanvas, toTexture, FONT_SERIF } from './kit.js';
+import { box, cyl, sph, cap, torus, lathe, at, std, phys, makeCanvas, toTexture, FONT_SERIF } from './kit.js';
 
 // ---------- Brigette sentada en recepción ----------
 
 export function createBrigette(mats) {
   const g = new THREE.Group();
   const skin = std('#E2B091', { roughness: 0.6 });
-  const hair = new THREE.MeshPhysicalMaterial({ color: '#3A251C', roughness: 0.42, sheen: 0.6, sheenColor: new THREE.Color('#8A5A44') });
-  const blouse = new THREE.MeshPhysicalMaterial({ color: '#F3D5DB', roughness: 0.7, sheen: 0.6, sheenColor: new THREE.Color('#FFFFFF') });
+  const hair = phys({ color: '#3A251C', roughness: 0.42, sheen: 0.6, sheenColor: new THREE.Color('#8A5A44') });
+  const blouse = phys({ color: '#F3D5DB', roughness: 0.7, sheen: 0.6, sheenColor: new THREE.Color('#FFFFFF') });
   const vest = std('#2A2424', { roughness: 0.55 });
   const dark = std('#1E1614', { roughness: 0.3 });
   const white = std('#FFFFFF', { roughness: 0.2 });
@@ -32,6 +32,7 @@ export function createBrigette(mats) {
   // Cuerpo
   const body = new THREE.Group();
   body.position.set(0, 0.56, 0.02);
+  body.userData.movil = true; // respira
   g.add(body);
   const torso = lathe(
     [
@@ -81,6 +82,7 @@ export function createBrigette(mats) {
     const elbow = new THREE.Group();
     elbow.position.set(0, -0.28, 0);
     elbow.rotation.set(-1.45, 0, 0);
+    elbow.userData.movil = true; // teclea
     shoulder.add(elbow);
     at(cap(0.045, 0.2, skin, 6, 12), 0, -0.12, 0, elbow);
     const hand = sph(0.05, skin, 12, 10);
@@ -92,12 +94,13 @@ export function createBrigette(mats) {
   // Cabeza
   const head = new THREE.Group();
   head.position.set(0, 0.98, 0.02);
+  head.userData.movil = true; // mira a los lados
   body.add(head);
   const face = sph(0.165, skin, 32, 24);
   face.scale.set(1, 1.08, 0.98);
   head.add(face);
   // cabello: casquete, flequillo lateral, mechones y moño alto
-  const capHair = new THREE.Mesh(new THREE.SphereGeometry(0.178, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.56), hair);
+  const capHair = new THREE.Mesh(new THREE.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hair);
   capHair.rotation.x = -0.32;
   capHair.position.set(0, 0.012, -0.012);
   head.add(capHair);
@@ -121,6 +124,7 @@ export function createBrigette(mats) {
   [-1, 1].forEach((s) => {
     const eye = new THREE.Group();
     eye.position.set(s * 0.06, 0.015, 0.148);
+    eye.userData.movil = true; // parpadea
     head.add(eye);
     const iris = sph(0.024, dark, 14, 12);
     iris.scale.set(1, 1.15, 0.6);
@@ -144,6 +148,9 @@ export function createBrigette(mats) {
   const nose = sph(0.015, skin, 10, 8);
   at(nose, 0, -0.01, 0.165, head);
 
+  g.userData.anima = true; // se mueve: no se junta con el resto
+  // pero sus partes rígidas sí se juntan entre ellas (menos objetos que dibujar)
+  g.userData.juntarDentro = [chair, body, head, ...eyes];
   g.userData.update = (t) => {
     // respira, mira a la pantalla y a quien llega, parpadea y teclea
     body.scale.y = 1 + Math.sin(t * 1.6) * 0.006;
@@ -206,6 +213,7 @@ function dogHead(m, { sleepy = false } = {}) {
       at(lid, s * 0.065, 0.035, 0.14, head);
     } else {
       const e = new THREE.Group();
+      e.userData.movil = true; // parpadea
       at(e, s * 0.066, 0.03, 0.135, head);
       const ball = sph(0.032, m.eye, 14, 12);
       ball.scale.set(1, 1.08, 0.7);
@@ -219,6 +227,7 @@ function dogHead(m, { sleepy = false } = {}) {
     const p = new THREE.Group();
     p.position.set(s * 0.125, 0.1, -0.01);
     p.rotation.z = s * 0.55;
+    p.userData.movil = true; // mueve las orejas
     head.add(p);
     const ear = cap(0.05, 0.11, m.ears, 6, 10);
     ear.scale.set(1, 1, 0.42);
@@ -261,6 +270,7 @@ export function createSittingDog(colors) {
   const { head, eyes, earPivots } = dogHead(m);
   headPivot.add(head);
   const tongue = sph(0.03, m.tongue, 10, 8);
+  tongue.userData.movil = true;
   tongue.scale.set(0.9, 0.4, 1);
   at(tongue, 0, -0.1, 0.17, head);
 
@@ -271,6 +281,14 @@ export function createSittingDog(colors) {
   tail.rotation.x = -0.7;
   at(tail, 0, 0.07, -0.05, tailPivot);
 
+  // lo que no se mueve va a un grupo propio, que se junta en pocas mallas
+  const fijo = new THREE.Group();
+  [...g.children].forEach((c) => {
+    if (c !== chest && c !== headPivot && c !== tailPivot) fijo.add(c);
+  });
+  g.add(fijo);
+  g.userData.anima = true;
+  g.userData.juntarDentro = [fijo, head];
   g.userData.update = (t) => {
     tailPivot.rotation.z = Math.sin(t * 11) * 0.55;
     headPivot.rotation.z = Math.sin(t * 0.9) * 0.22;
@@ -317,6 +335,7 @@ export function createLyingDog(colors) {
   at(new THREE.Mesh(new THREE.CircleGeometry(0.028, 16), m.tag), 0.02, 0.06, 0.2, body).rotation.x = -0.6;
   // cola enroscada
   const tail = torus(0.12, 0.028, m.coat, 8, 18, Math.PI * 0.9);
+  tail.userData.movil = true;
   tail.rotation.set(Math.PI / 2, 0, 0.6);
   at(tail, 0.06, 0.05, -0.16, body);
 
@@ -328,8 +347,11 @@ export function createLyingDog(colors) {
     s.scale.setScalar(0.09 + i * 0.03);
     zzz.add(s);
   }
+  zzz.userData.extra = true;
   g.add(zzz);
 
+  g.userData.anima = true;
+  g.userData.juntarDentro = [body]; // respira entero: sus piezas se juntan por dentro
   g.userData.update = (t) => {
     body.scale.set(1 + Math.sin(t * 1.4) * 0.025, 1 + Math.sin(t * 1.4) * 0.035, 1);
     earPivots[1].rotation.z = 0.55 + (Math.sin(t * 0.7) > 0.97 ? 0.3 : 0);
@@ -356,7 +378,7 @@ function zTexture() {
 // Camita redonda acolchada
 export function petBed(color, mats) {
   const g = new THREE.Group();
-  const plush = new THREE.MeshPhysicalMaterial({ color, roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color('#FFFFFF') });
+  const plush = phys({ color, roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color('#FFFFFF') });
   const rim = torus(0.36, 0.11, plush, 14, 36);
   rim.rotation.x = Math.PI / 2;
   rim.scale.set(1, 1, 0.9);

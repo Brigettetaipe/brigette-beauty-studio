@@ -11,7 +11,7 @@ Estudio de Belleza Integral en 3D de Brigette Taipe: un salón de paredes rosa y
 3. Abre https://app.netlify.com/drop y arrastra la carpeta `subir-a-netlify`.
 4. Cambia el nombre del proyecto a `brigette-beauty-studio`: **Project configuration → Change project name**.
 
-Queda en `https://brigette-beauty-studio.netlify.app`. El zip es la página al 2026-12-08; si la cambias, vuelve a generarlo (ver DESPLIEGUE.md).
+Queda en `https://brigette-beauty-studio.netlify.app`. El zip es la página al 2026-12-09; si la cambias, vuelve a generarlo (ver DESPLIEGUE.md).
 
 ## Verla en tu computadora
 
@@ -23,6 +23,31 @@ npm run dev
 Abre la dirección que aparece (normalmente http://localhost:5173). Cada zona tiene su dirección: `#zona-1` … `#zona-5` al final de la dirección abre directo esa zona.
 
 Para ver la versión final, igual a la publicada: `npm run build` y después `npm run preview`.
+
+## Rendimiento
+
+La página se adapta sola al aparato. Al cargar reconoce la tarjeta gráfica y elige uno de tres niveles:
+
+- **Alto:** en computadoras y celulares potentes, con brillo y sombras suaves.
+- **Medio:** sin brillo y con menos resolución.
+- **Bajo:** materiales simples, sombras dibujadas y 30 cuadros por segundo.
+
+Si la página va lenta, baja de nivel sola y lo recuerda por 7 días.
+
+- **Modo ligero:** el botón de la barra de arriba fuerza el nivel bajo en cualquier celular.
+- **Medir en tu celular:** agrega `?fps` al final de la dirección (por ejemplo `https://brigette-beauty-studio.netlify.app/?fps`). Arriba aparecen los cuadros por segundo, el nivel, los objetos, los polígonos y la tarjeta gráfica.
+- **Probar un nivel:** `?calidad=alto`, `?calidad=medio` o `?calidad=bajo`; `?calidad=auto` vuelve a detectar.
+
+| | Antes (2026-12-08) | Ahora |
+|---|---|---|
+| Polígonos de toda la escena | 290 mil | 49 mil |
+| Objetos dibujados por cuadro en celular | 500 a 900 | 50 a 90 por zona |
+| Polígonos dibujados por cuadro en celular | 150 a 270 mil | 8 a 12 mil |
+| Luces | 7 | 3 |
+| Sombras | se recalculaban en cada cuadro | se calculan una sola vez |
+| Celular lento simulado (procesador 6 veces más lento) | 21 a 42 fps | 56 a 60 fps (baja sola a calidad media) |
+
+Las reglas para que siga así (antes de agregar cosas a la escena) están en [AGENTS.md](AGENTS.md), en la sección Rendimiento.
 
 ## Cambiar los textos
 
@@ -42,6 +67,7 @@ Todo el texto está en `src/data/studioData.js`. Cambia ahí lo que quieras sin 
 - `src/scene/materials.js`: materiales, texturas (parquet, mármol) y letreros dibujados en canvas.
 - `src/scene/kit.js`: piezas reutilizables: geometrías, canvas y etiquetas.
 - `src/style.css`: estilos de la interfaz (tema claro).
+- `src/calidad/`: niveles de calidad automáticos (igual en todas las páginas del curso).
 
 ## Otras formas de publicarla
 

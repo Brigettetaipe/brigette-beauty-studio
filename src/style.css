@@ -343,6 +343,12 @@ kbd {
   color: var(--ivory);
   border-color: var(--ink);
 }
+/* Modo ligero encendido: claro, con acento rosa (no oscuro) */
+.btn-ghost.on {
+  background: var(--rose-soft);
+  border-color: var(--rose);
+  color: var(--rose);
+}
 .btn-ghost svg {
   width: 17px;
   height: 17px;
@@ -783,7 +789,8 @@ kbd {
   .btn-ghost {
     padding: 10px;
   }
-  .btn-ghost #overview-label {
+  .btn-ghost #overview-label,
+  .btn-ghost .ligero-label {
     display: none;
   }
   .station {
@@ -871,4 +878,27 @@ body.overview .hotspots,
 body.overview .hint {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Celulares angostos: que la barra de arriba quepa en una línea con el botón de modo ligero */
+@media (max-width: 430px) {
+  .top-actions {
+    gap: 6px;
+  }
+  .found {
+    gap: 6px;
+    padding: 6px 9px 6px 6px;
+  }
+  .brand {
+    min-width: 0;
+  }
+  .brand-text span {
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  .brand-text span {
+    display: none;
+  }
 }

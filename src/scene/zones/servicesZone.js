@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { box, cyl, sph, torus, lathe, tube, at, std, toTexture, softDot } from '../kit.js';
+import { box, cyl, sph, torus, lathe, tube, at, std, phys, toTexture, softDot } from '../kit.js';
 import { signCanvas } from '../materials.js';
 import { ROOM } from '../architecture.js';
 import { roseVase } from './receptionZone.js';
 
 // Zona 05: manicura y pedicura con exhibidor de esmaltes, y cabina facial y de depilación
 export function buildServicesZone(ctx) {
-  const { scene, mats, register, updaters } = ctx;
+  const { scene, mats, register, updaters, apoyos } = ctx;
   const zone = new THREE.Group();
   scene.add(zone);
   const wallZ = ROOM.back + 0.06;
@@ -17,12 +17,14 @@ export function buildServicesZone(ctx) {
   mani.add(polishWall(mats, 22.15, wallZ));
   const counter = manicureTable(mats, updaters);
   at(counter, 22.15, 0, -1.55, mani);
+  apoyos.push(counter);
   const pedi = pedicureThrone(mats, updaters);
   at(pedi, 24.35, 0, -3.0, mani);
+  apoyos.push(pedi);
   register(mani, 'manicureZone', 'Manicura, Pedicura & Esmaltes', 'Sillas Negras & Exhibidor de Pared', { y: 3.35, x: 22.15, z: -3.9 });
 
   // ---- Cabina facial y de depilación ----
-  const cabin = facialCabin(mats, updaters);
+  const cabin = facialCabin(mats, updaters, apoyos);
   at(cabin, 27.95, 0, 0, zone);
   register(cabin, 'facialCabin', 'Cabina Facial & Depilación', 'Privacidad con Tabiques Drywall', { y: 3.55, x: 27.95, z: -1.0 });
 
@@ -40,9 +42,9 @@ function polishWall(mats, x, wallZ) {
   const rows = 6;
   const cols = 14;
   const palette = ['#F4A9B8', '#E87B92', '#D84B6A', '#B8364F', '#F7DCE0', '#C9A15E', '#EAD6CD', '#B88B7D', '#FAF3EB', '#9AAE8F', '#9B7FA8', '#2B2420', '#E6CDA0', '#F2B3C1'];
-  const bodyGeo = new THREE.CylinderGeometry(0.03, 0.033, 0.085, 12);
-  const capGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.05, 8);
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1 }), rows * cols);
+  const bodyGeo = new THREE.CylinderGeometry(0.03, 0.033, 0.085, 5);
+  const capGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.05, 4);
+  const bodies = new THREE.InstancedMesh(bodyGeo, phys({ roughness: 0.08, clearcoat: 1 }), rows * cols);
   const caps = new THREE.InstancedMesh(capGeo, mats.blackMatte, rows * cols);
   const m = new THREE.Matrix4();
   const col = new THREE.Color();
@@ -90,7 +92,7 @@ function manicureTable(mats, updaters) {
   // lámpara UV/LED con brillo violeta
   const lamp = new THREE.Group();
   at(lamp, 0.05, 0.81, -0.05, g);
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.16, 28, 16, 0, Math.PI, 0, Math.PI / 2), mats.ivory);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 8, 0, Math.PI, 0, Math.PI / 2), mats.ivory);
   shell.scale.set(1.15, 0.7, 1);
   shell.rotation.y = -Math.PI / 2;
   lamp.add(shell);
@@ -105,7 +107,7 @@ function manicureTable(mats, updaters) {
   at(rest, -0.4, 0.86, 0.05, g);
   // esmaltes, lima y algodón
   ['#D84B6A', '#F4A9B8', '#C9A15E', '#9B7FA8', '#FAF3EB'].forEach((c, i) => {
-    at(cyl(0.022, 0.025, 0.07, new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.08, clearcoat: 1 }), 12), 0.45 + (i % 3) * 0.06, 0.845, -0.18 + Math.floor(i / 3) * 0.07, g);
+    at(cyl(0.022, 0.025, 0.07, phys({ color: c, roughness: 0.08, clearcoat: 1 }), 12), 0.45 + (i % 3) * 0.06, 0.845, -0.18 + Math.floor(i / 3) * 0.07, g);
     at(cyl(0.01, 0.01, 0.04, mats.blackMatte, 8), 0.45 + (i % 3) * 0.06, 0.9, -0.18 + Math.floor(i / 3) * 0.07, g);
   });
   const file = box(0.16, 0.006, 0.025, std('#E9C3CB', { roughness: 0.9 }), 0.003);
@@ -119,6 +121,7 @@ function manicureTable(mats, updaters) {
   at(c1, -1.0, 0, 0, g).rotation.y = Math.PI / 2;
   const c2 = blackChair(mats);
   at(c2, 1.0, 0, 0, g).rotation.y = -Math.PI / 2;
+  mats.uv.userData.sinCompartir = true; // late: no se mezcla con otros
   updaters.push((t) => (mats.uv.emissiveIntensity = 1.9 + Math.sin(t * 2.2) * 0.35));
   return g;
 }
@@ -132,9 +135,11 @@ function pedicureThrone(mats, updaters) {
   // tina de pies de cerámica con agua y burbujas
   const tub = lathe([[0.001, 0], [0.2, 0], [0.26, 0.16], [0.27, 0.18], [0.24, 0.18], [0.19, 0.03], [0.001, 0.03]], mats.ceramic, 36);
   at(tub, 0, 0.0, 0.9, g);
-  const water = cyl(0.245, 0.245, 0.01, new THREE.MeshPhysicalMaterial({ color: '#BFE0EC', roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.85 }), 32);
+  const water = cyl(0.245, 0.245, 0.01, phys({ color: '#BFE0EC', roughness: 0.02, clearcoat: 1, transparent: true, opacity: 0.85 }), 32);
   at(water, 0, 0.15, 0.9, g);
   const petals = new THREE.Group();
+  petals.userData.movil = true; // giran despacio en el agua
+  g.userData.juntarDentro = [petals];
   at(petals, 0, 0.158, 0.9, g);
   for (let i = 0; i < 7; i++) {
     const p = sph(0.025, std('#E87B92', { roughness: 0.6 }), 8, 6);
@@ -145,6 +150,7 @@ function pedicureThrone(mats, updaters) {
   at(bubbles, 0, 0.16, 0.9, g);
   const bm = new THREE.SpriteMaterial({ map: softDot(), transparent: true, opacity: 0.6, depthWrite: false });
   for (let i = 0; i < 8; i++) bubbles.add(new THREE.Sprite(bm.clone()));
+  bubbles.userData.extra = true;
   // sillón negro tipo trono sobre la plataforma
   const chair = new THREE.Group();
   at(chair, 0, 0.43, -0.15, g);
@@ -170,7 +176,7 @@ function pedicureThrone(mats, updaters) {
   return g;
 }
 
-function facialCabin(mats, updaters) {
+function facialCabin(mats, updaters, apoyos = []) {
   const g = new THREE.Group();
   const x0 = -2.05;
   const x1 = 1.95;
@@ -194,6 +200,7 @@ function facialCabin(mats, updaters) {
   // camilla spa
   const bed = new THREE.Group();
   at(bed, 0.05, 0, -2.55, g);
+  apoyos.push(bed);
   at(box(1.4, 0.55, 0.55, mats.lacquer, 0.04), 0, 0.3, 0, bed);
   at(box(1.95, 0.16, 0.76, mats.velvet, 0.07), 0, 0.66, 0, bed);
   const headRest = box(0.45, 0.14, 0.74, mats.velvet, 0.06);
@@ -214,11 +221,12 @@ function facialCabin(mats, updaters) {
   ringGroup.rotation.set(-1.0, -0.5, 0);
   ringGroup.add(torus(0.17, 0.03, mats.ivory, 10, 40));
   ringGroup.add(torus(0.155, 0.01, mats.ledCool, 8, 40));
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 32), mats.glass);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 24), mats.glass);
   ringGroup.add(lens);
   // carrito auxiliar con difusor de aromaterapia
   const cart = new THREE.Group();
   at(cart, 1.35, 0, -3.3, g);
+  apoyos.push(cart);
   [0.2, 0.55, 0.9].forEach((y) => at(box(0.5, 0.03, 0.4, mats.lacquer, 0.015), 0, y, 0, cart));
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => at(cyl(0.012, 0.012, 0.9, mats.gold, 8), sx * 0.23, 0.48, sz * 0.18, cart));
   const diffuser = lathe([[0.001, 0], [0.08, 0], [0.09, 0.06], [0.06, 0.16], [0.02, 0.19], [0.001, 0.19]], mats.oak, 24);
@@ -227,6 +235,7 @@ function facialCabin(mats, updaters) {
   at(mist, -0.08, 1.12, 0, cart);
   const mm = new THREE.SpriteMaterial({ map: softDot(), transparent: true, opacity: 0.3, depthWrite: false, color: '#FFF3F6' });
   for (let i = 0; i < 6; i++) mist.add(new THREE.Sprite(mm.clone()));
+  mist.userData.extra = true;
   ['#E9C3CB', '#FFFFFF'].forEach((c, i) => at(cyl(0.05, 0.05, 0.12, std(c, { roughness: 0.4 }), 16), 0.12 + i * 0.1, 0.975, 0.05, cart));
   for (let i = 0; i < 3; i++) at(box(0.36, 0.06, 0.24, i % 2 ? mats.towelBlush : mats.towel, 0.02), 0, 0.25 + i * 0.065, 0, cart);
   // repisa con velas

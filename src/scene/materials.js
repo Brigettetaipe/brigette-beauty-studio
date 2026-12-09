@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { makeCanvas, toTexture, rand, rrect, wrapText, fitFont, FONT_SERIF, FONT_SANS } from './kit.js';
+import { makeCanvas, toTexture, rand, rrect, wrapText, fitFont, phys, texK, FONT_SERIF, FONT_SANS } from './kit.js';
+import { calidad } from '../calidad/calidad.js';
 
 // Paleta del estudio: paredes rosa, piso café oscuro, sillas negras, sillones rosa pálido y dorado
 export const PALETTE = {
@@ -18,13 +19,14 @@ export const PALETTE = {
   sage: '#9AAE8F'
 };
 
-export function createMaterials({ mobile = false } = {}) {
+export function createMaterials() {
+  const brillo = calidad.ajustes.brillo;
   const floorTex = toTexture(herringboneCanvas(), { repeat: [16, 3.5] });
   const marbleTex = toTexture(marbleCanvas(), { repeat: [1, 1] });
   const plasterTex = toTexture(plasterCanvas(PALETTE.wallPink), { repeat: [10, 2] });
   const terryTex = toTexture(noiseCanvas('#FFFFFF', 128, 26, 4), { repeat: [3, 3] });
 
-  const physical = (opts) => new THREE.MeshPhysicalMaterial(opts);
+  const physical = phys;
 
   return {
     floor: new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.34, metalness: 0, envMapIntensity: 0.9 }),
@@ -79,10 +81,10 @@ export function createMaterials({ mobile = false } = {}) {
     leaf: new THREE.MeshStandardMaterial({ color: '#5E8A5A', roughness: 0.55, side: THREE.DoubleSide }),
     leafLight: new THREE.MeshStandardMaterial({ color: '#7FA472', roughness: 0.55, side: THREE.DoubleSide }),
     soil: new THREE.MeshStandardMaterial({ color: '#4A3426', roughness: 1 }),
-    led: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#FFF3E2', emissiveIntensity: mobile ? 1.6 : 2.6 }),
-    ledCool: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#FFFFFF', emissiveIntensity: mobile ? 1.5 : 2.4 }),
-    ledPink: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#FFC9D4', emissiveIntensity: mobile ? 1.5 : 2.4 }),
-    uv: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#B69CFF', emissiveIntensity: mobile ? 1.4 : 2.2 }),
+    led: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#FFF3E2', emissiveIntensity: brillo ? 2.6 : 1.6 }),
+    ledCool: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#FFFFFF', emissiveIntensity: brillo ? 2.4 : 1.5 }),
+    ledPink: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#FFC9D4', emissiveIntensity: brillo ? 2.4 : 1.5 }),
+    uv: new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#B69CFF', emissiveIntensity: brillo ? 2.2 : 1.4 }),
     screenOff: new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.15, metalness: 0.4 })
   };
 }
@@ -94,7 +96,7 @@ function herringboneCanvas() {
   const S = 1024;
   const W = S / 16;
   const L = W * 4;
-  const [c, ctx] = makeCanvas(S, S);
+  const [c, ctx] = makeCanvas(S, S, texK());
   const r = rand(17);
   ctx.fillStyle = '#3E271B';
   ctx.fillRect(0, 0, S, S);
@@ -172,7 +174,7 @@ function mirrorCanvas() {
 
 function marbleCanvas() {
   const S = 1024;
-  const [c, ctx] = makeCanvas(S, S);
+  const [c, ctx] = makeCanvas(S, S, texK());
   const r = rand(5);
   ctx.fillStyle = '#F7F4EF';
   ctx.fillRect(0, 0, S, S);
@@ -254,7 +256,7 @@ function rugCanvas() {
 // ---------- Letreros, diplomas y pantallas ----------
 
 export function signCanvas(title, subtitle, { w = 1024, h = 260, bg = '#FBF6F1', accent = '#B08D57', ink = '#2B2420' } = {}) {
-  const [c, ctx] = makeCanvas(w, h);
+  const [c, ctx] = makeCanvas(w, h, texK());
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = accent;
@@ -279,7 +281,7 @@ export function signCanvas(title, subtitle, { w = 1024, h = 260, bg = '#FBF6F1',
 export function diplomaCanvas(title, subtitle, badge) {
   const W = 640;
   const H = 800;
-  const [c, ctx] = makeCanvas(W, H);
+  const [c, ctx] = makeCanvas(W, H, texK());
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#FFFDF8');
   g.addColorStop(1, '#F6EEE2');
@@ -356,7 +358,7 @@ export function tvSlides() {
     { kicker: 'Cuidado', title: 'Rutina facial', sub: 'Limpieza · Hidratación · Luz', a: '#E3EADD', b: '#FAF7F0', shape: 'leaf' }
   ];
   return slides.map((s) => {
-    const [c, ctx] = makeCanvas(1024, 576);
+    const [c, ctx] = makeCanvas(1024, 576, texK());
     const g = ctx.createLinearGradient(0, 0, 1024, 576);
     g.addColorStop(0, s.a);
     g.addColorStop(1, s.b);
@@ -460,4 +462,11 @@ export function labelCanvas(text, { w = 512, h = 128, bg = '#FBF6F1', ink = '#2B
   fitFont(ctx, text, 600, FONT_SERIF, h * 0.5, w - 50);
   ctx.fillText(text, w / 2, h / 2 + 3);
   return c;
+}
+
+// Las luces LED brillan más cuando hay brillo (bloom), que las hace resplandecer.
+export function ajustarLeds(mats, brillo) {
+  mats.led.emissiveIntensity = brillo ? 2.6 : 1.6;
+  mats.ledCool.emissiveIntensity = brillo ? 2.4 : 1.5;
+  mats.ledPink.emissiveIntensity = brillo ? 2.4 : 1.5;
 }

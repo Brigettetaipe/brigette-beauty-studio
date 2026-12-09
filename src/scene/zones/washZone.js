@@ -5,7 +5,7 @@ import { ROOM } from '../architecture.js';
 
 // Zona 04: dos lavacabezas, tablero eléctrico, ventilación y estante de insumos
 export function buildWashZone(ctx) {
-  const { scene, mats, register, updaters } = ctx;
+  const { scene, mats, register, updaters, apoyos } = ctx;
   const zone = new THREE.Group();
   scene.add(zone);
   const wallZ = ROOM.back + 0.06;
@@ -14,7 +14,7 @@ export function buildWashZone(ctx) {
   const wash = new THREE.Group();
   at(wash, 15.95, 0, wallZ, zone);
   [-0.95, 0.95].forEach((x, i) => {
-    const unit = shampooStation(mats, i);
+    const unit = shampooStation(mats, i, apoyos);
     at(unit, x, 0, 0, wash);
     updaters.push(unit.userData.update);
   });
@@ -41,16 +41,21 @@ export function buildWashZone(ctx) {
   at(panel, 13.95, 1.75, wallZ + 0.03, zone);
   at(box(0.66, 0.92, 0.1, mats.ivory, 0.02), 0, 0, 0, panel);
   at(box(0.58, 0.82, 0.02, std('#EDE7E1', { roughness: 0.4 }), 0.015), 0, 0, 0.055, panel);
-  const ledMats = [];
+  // 12 luces verdes en una sola malla instanciada: cada una parpadea con su propio color
+  const leds = new THREE.InstancedMesh(new THREE.SphereGeometry(0.01, 6, 4), new THREE.MeshBasicMaterial({ color: '#FFFFFF' }), 12);
+  const ledM = new THREE.Matrix4();
+  const verde = new THREE.Color('#4ADE80');
+  const ledC = new THREE.Color();
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 3; c++) {
       at(box(0.12, 0.1, 0.03, mats.blackMatte, 0.01), -0.17 + c * 0.17, 0.25 - r * 0.17, 0.07, panel);
       at(box(0.04, 0.05, 0.02, mats.ivory, 0.005), -0.17 + c * 0.17, 0.25 - r * 0.17, 0.09, panel);
-      const lm = new THREE.MeshStandardMaterial({ color: '#000000', emissive: '#4ADE80', emissiveIntensity: 1.8 });
-      ledMats.push(lm);
-      at(sph(0.01, lm, 8, 6), -0.17 + c * 0.17 + 0.05, 0.29 - r * 0.17, 0.08, panel);
+      ledM.makeTranslation(-0.17 + c * 0.17 + 0.05, 0.29 - r * 0.17, 0.08);
+      leds.setMatrixAt(r * 3 + c, ledM);
+      leds.setColorAt(r * 3 + c, ledC.copy(verde).multiplyScalar(1.8));
     }
   }
+  panel.add(leds);
   const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshStandardMaterial({ map: toTexture(labelCanvas('Tablero eléctrico')), roughness: 0.6 }));
   at(tag, 0, 0.56, 0.02, panel);
   // tomacorrientes junto al tablero
@@ -61,7 +66,8 @@ export function buildWashZone(ctx) {
   // conducto que sube al techo
   at(box(0.07, 2.7, 0.05, mats.ivory, 0.01), 0, 1.86, -0.02, panel);
   updaters.push((t) => {
-    ledMats.forEach((m, i) => (m.emissiveIntensity = 1.4 + (Math.sin(t * 2 + i * 1.7) > 0.92 ? 1.4 : 0)));
+    for (let i = 0; i < 12; i++) leds.setColorAt(i, ledC.copy(verde).multiplyScalar(1.4 + (Math.sin(t * 2 + i * 1.7) > 0.92 ? 1.4 : 0)));
+    leds.instanceColor.needsUpdate = true;
   });
 
   // ---- Extractor de aire con aspas que giran ----
@@ -71,6 +77,8 @@ export function buildWashZone(ctx) {
   at(torus(0.42, 0.025, mats.gold, 8, 48), 0, 0, 0.04, vent);
   at(cyl(0.38, 0.38, 0.02, mats.blackMatte, 40), 0, 0, 0.03, vent).rotation.x = Math.PI / 2;
   const blades = new THREE.Group();
+  blades.userData.movil = true; // gira
+  vent.userData.juntarDentro = [blades];
   at(blades, 0, 0, 0.05, vent);
   for (let i = 0; i < 5; i++) {
     const b = box(0.08, 0.32, 0.012, mats.chrome, 0.01);
@@ -93,12 +101,13 @@ export function buildWashZone(ctx) {
   // ---- Estante de insumos ----
   const supply = supplyShelf(mats);
   at(supply, 18.45, 0, -3.83, zone);
+  apoyos.push(supply);
   register(supply, 'supplyShelf', 'Estante Técnico de Insumos', 'Tintes, Peróxidos, Capas, Guantes y Más', { y: 2.7 });
 
   return zone;
 }
 
-function shampooStation(mats, idx) {
+function shampooStation(mats, idx, apoyos = []) {
   const g = new THREE.Group();
   // mueble con lavacabezas de cerámica negra
   at(box(0.78, 0.82, 0.5, mats.lacquer, 0.03), 0, 0.41, 0.25, g);
@@ -143,9 +152,11 @@ function shampooStation(mats, idx) {
   at(steam, 0, 1.02, 0.32, g);
   const sm = new THREE.SpriteMaterial({ map: softDot(), transparent: true, opacity: 0.25, depthWrite: false });
   for (let i = 0; i < 4; i++) steam.add(new THREE.Sprite(sm.clone()));
+  steam.userData.extra = true;
   // sillón negro reclinable mirando al frente
   const chair = new THREE.Group();
   at(chair, 0, 0, 1.15, g);
+  apoyos.push(chair);
   at(box(0.6, 0.36, 0.7, mats.blackMatte, 0.04), 0, 0.18, 0, chair);
   at(box(0.62, 0.14, 0.66, mats.leather, 0.06), 0, 0.43, 0.02, chair);
   const back = box(0.58, 0.62, 0.13, mats.leather, 0.06);

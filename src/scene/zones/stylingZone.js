@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { box, cyl, sph, cap, torus, lathe, tube, at, std, toTexture, labelSprite, makeCanvas } from '../kit.js';
+import { box, cyl, sph, cap, torus, lathe, tube, at, std, phys, toTexture, labelSprite, makeCanvas } from '../kit.js';
 import { signCanvas } from '../materials.js';
 import { ROOM } from '../architecture.js';
 
 // Zona 03: dos estaciones de estilismo con sillas negras y las 6 habilidades en 3D
 export function buildStylingZone(ctx) {
-  const { scene, mats, register, updaters } = ctx;
+  const { scene, mats, register, updaters, apoyos } = ctx;
   const zone = new THREE.Group();
   scene.add(zone);
   const wallZ = ROOM.back + 0.06;
 
   [6.35, 10.95].forEach((x, i) => {
-    const st = stylingStation(mats, i);
+    const st = stylingStation(mats, i, apoyos);
     at(st, x, 0, wallZ, zone);
     register(st, 'stylingStation', `Estación de Estilismo 0${i + 1}`, 'Silla Negra, Carrito & Tomacorrientes', { y: 3.55, x: x });
   });
@@ -37,21 +37,25 @@ export function buildStylingZone(ctx) {
   const discMat = new THREE.MeshStandardMaterial({ color: '#FBF3F0', roughness: 0.35, transparent: true, opacity: 0.92 });
   skills.forEach((s, i) => {
     const node = new THREE.Group();
+    node.userData.movil = true; // flota y gira: no se junta con el resto
     const baseY = i % 2 ? 2.7 : 2.48;
     at(node, 5.55 + i * 1.24, baseY, -0.3, zone);
     const spin = new THREE.Group();
+    spin.userData.movil = true;
     node.add(spin);
     const halo = new THREE.Sprite(haloMat);
     halo.scale.setScalar(0.9);
     halo.position.z = -0.12;
     spin.add(halo);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.29, 48), discMat);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.29, 32), discMat);
     disc.position.z = -0.08;
     spin.add(disc);
     const ring = torus(0.3, 0.016, ringMat, 8, 64);
     spin.add(ring);
     const emblem = s.make(mats);
     emblem.scale.setScalar(1.35);
+    emblem.userData.movil = true;
+    node.userData.juntarDentro = [emblem]; // sus piezas sí se juntan entre ellas
     spin.add(emblem);
     const label = labelSprite(s.label, { width: 0.95 });
     label.position.set(0, -0.45, 0);
@@ -68,7 +72,7 @@ export function buildStylingZone(ctx) {
   return zone;
 }
 
-function stylingStation(mats, idx) {
+function stylingStation(mats, idx, apoyos = []) {
   const g = new THREE.Group();
   // espejo alto con tiras LED finas
   const mirror = new THREE.Group();
@@ -103,9 +107,11 @@ function stylingStation(mats, idx) {
   // silla negra hidráulica
   const chair = stylingChair(mats);
   at(chair, 0.05, 0, 1.35, g).rotation.y = Math.PI + (idx ? -0.35 : 0.35);
+  apoyos.push(chair);
   // carrito auxiliar rodante
   const cart = toolCart(mats);
   at(cart, idx ? -0.98 : 0.98, 0, 0.75, g);
+  apoyos.push(cart);
   return g;
 }
 
@@ -206,7 +212,7 @@ function colorBowl(mats) {
 
 function polishBottle(mats) {
   const g = new THREE.Group();
-  at(box(0.12, 0.12, 0.08, new THREE.MeshPhysicalMaterial({ color: '#D84B6A', roughness: 0.05, clearcoat: 1 }), 0.03), 0, -0.04, 0, g);
+  at(box(0.12, 0.12, 0.08, phys({ color: '#D84B6A', roughness: 0.05, clearcoat: 1 }), 0.03), 0, -0.04, 0, g);
   at(cyl(0.025, 0.03, 0.03, mats.gold, 14), 0, 0.035, 0, g);
   at(cyl(0.022, 0.022, 0.11, mats.blackMatte, 14), 0, 0.105, 0, g);
   return g;
@@ -214,7 +220,7 @@ function polishBottle(mats) {
 
 function serumDropper(mats) {
   const g = new THREE.Group();
-  at(lathe([[0.001, -0.12], [0.06, -0.12], [0.065, -0.1], [0.065, 0.03], [0.03, 0.06], [0.001, 0.06]], new THREE.MeshPhysicalMaterial({ color: '#E8C48A', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 }), 24), 0, 0, 0, g);
+  at(lathe([[0.001, -0.12], [0.06, -0.12], [0.065, -0.1], [0.065, 0.03], [0.03, 0.06], [0.001, 0.06]], phys({ color: '#E8C48A', roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 }), 24), 0, 0, 0, g);
   at(cyl(0.03, 0.03, 0.04, mats.gold, 14), 0, 0.08, 0, g);
   at(cap(0.022, 0.05, std('#F7F2EA', { roughness: 0.6 }), 6, 10), 0, 0.14, 0, g);
   const leaf = sph(0.05, std('#7FA472', { roughness: 0.5 }), 12, 8);

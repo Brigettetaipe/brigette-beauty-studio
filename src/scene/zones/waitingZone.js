@@ -7,7 +7,7 @@ import { ROOM } from '../architecture.js';
 
 // Zona 02: Sala de espera con sillones rosa pálido, TV, zona de comida y los perritos
 export function buildWaitingZone(ctx) {
-  const { scene, mats, register, updaters } = ctx;
+  const { scene, mats, register, updaters, apoyos } = ctx;
   const zone = new THREE.Group();
   scene.add(zone);
   const wallZ = ROOM.back + 0.06;
@@ -21,11 +21,16 @@ export function buildWaitingZone(ctx) {
   const screenB = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 1.15), new THREE.MeshBasicMaterial({ map: slides[1], toneMapped: false, transparent: true, opacity: 0 }));
   at(screenA, 0, 0, 0.027, tv);
   at(screenB, 0, 0, 0.028, tv);
-  [screenA, screenB].forEach((s) => (s.userData.noShadow = true));
+  [screenA, screenB].forEach((s) => {
+    s.userData.noShadow = true;
+    s.userData.noJuntar = true; // cambian de imagen: quedan sueltas
+    s.material.userData.sinCompartir = true;
+  });
   at(box(2.2, 1.3, 0.01, mats.ledPink), 0, 0, -0.03, tv).userData.noShadow = true;
   // consola bajo el TV
   const media = new THREE.Group();
   at(media, -1.4, 0, -3.92, zone);
+  apoyos.push(media);
   at(box(2.2, 0.5, 0.42, mats.lacquer, 0.03), 0, 0.3, 0, media);
   [-0.55, 0, 0.55].forEach((x) => {
     at(box(0.66, 0.4, 0.01, mats.lacquerBlush, 0.01), x, 0.3, 0.212, media);
@@ -69,6 +74,7 @@ export function buildWaitingZone(ctx) {
   at(sofaL, -3.55, 0, -0.75, zone).rotation.y = Math.PI / 2 - 0.25;
   const sofaR = curvedSofa(mats, 1.15);
   at(sofaR, 0.75, 0, -0.85, zone).rotation.y = -Math.PI / 2 + 0.3;
+  apoyos.push(sofaL, sofaR);
   // cojines
   [[-3.4, 0.62, -1.25], [-3.42, 0.62, -0.15]].forEach(([x, y, z], i) => {
     const c = sph(0.17, i ? mats.velvetRose : mats.cream, 16, 12);
@@ -78,6 +84,7 @@ export function buildWaitingZone(ctx) {
 
   const table = coffeeTable(mats);
   at(table, -1.4, 0, -0.6, zone);
+  apoyos.push(table);
   register(table, 'reading', 'Rincón de Lectura', 'Pasión por los Libros', { y: 1.0 });
 
   // lámpara de arco dorada junto al sillón
@@ -93,6 +100,7 @@ export function buildWaitingZone(ctx) {
   // ---- Zona de comida ----
   const food = foodBar(mats);
   at(food, 2.55, 0, -3.72, zone);
+  apoyos.push(food);
   register(food, 'foodZone', 'Zona de Comida & Snacks', 'Café, Postres y Bebidas', { y: 1.55, z: -3.3 });
 
   // ---- Docky y Boby en sus camitas ----
@@ -108,6 +116,7 @@ export function buildWaitingZone(ctx) {
   const boby = createLyingDog({ coat: '#F1E6D6', ears: '#9A6E4E', belly: '#FBF6EE', collar: '#D86C86', letter: 'B' });
   at(boby, 2.8, 0.09, 0.67, dogs).rotation.y = -0.7;
   updaters.push(docky.userData.update, boby.userData.update);
+  apoyos.push(bedD, bedB);
   // hueso de juguete y platito de agua
   const bone = new THREE.Group();
   at(bone, 0.75, 0.03, 1.05, dogs).rotation.y = 0.6;
@@ -174,7 +183,7 @@ function foodBar(mats) {
   const W = 1.9;
   at(box(W, 0.92, 0.6, mats.lacquer, 0.03), 0, 0.46, 0, g);
   const n = 18;
-  const flutes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 8), mats.lacquerBlush, n);
+  const flutes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 6), mats.lacquerBlush, n);
   const m = new THREE.Matrix4();
   for (let i = 0; i < n; i++) {
     m.makeTranslation(-W / 2 + 0.1 + i * ((W - 0.2) / (n - 1)), 0.48, 0.3);
@@ -185,7 +194,7 @@ function foodBar(mats) {
   const top = 0.97;
   // cúpula de vidrio con macarons y cupcakes
   at(lathe([[0.001, 0], [0.22, 0], [0.22, 0.015], [0.04, 0.03], [0.03, 0.1], [0.001, 0.1]], mats.gold, 32), -0.55, top, 0.05, g);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.21, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), mats.glass);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.glass);
   dome.scale.set(1, 1.25, 1);
   at(dome, -0.55, top + 0.115, 0.05, g);
   at(sph(0.02, mats.gold, 10, 8), -0.55, top + 0.385, 0.05, g);

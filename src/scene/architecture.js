@@ -6,7 +6,7 @@ import { windowViewCanvas } from './materials.js';
 export const ROOM = { x0: -17.8, x1: 31.6, back: -4.2, front: 6.5, height: 5.0 };
 export const WINDOWS_X = [-4.1, 4.4, 12.45, 20.0, 30.25];
 
-export function buildArchitecture(scene, mats, { mobile }) {
+export function buildArchitecture(scene, mats) {
   const g = new THREE.Group();
   const W = ROOM.x1 - ROOM.x0;
   const cx = (ROOM.x0 + ROOM.x1) / 2;
@@ -65,6 +65,7 @@ export function buildArchitecture(scene, mats, { mobile }) {
     ceiling.push(strip);
   });
   g.userData.ceiling = ceiling;
+  // el techo se oculta en la vista general: no se junta con el resto
 
   // Ventanas en arco con vista al jardín
   const viewTex = toTexture(windowViewCanvas());
@@ -76,6 +77,7 @@ export function buildArchitecture(scene, mats, { mobile }) {
     g.add(p);
     ceiling.push(p);
   });
+  ceiling.forEach((o) => (o.userData.noJuntar = true));
 
   // Plantas
   [
@@ -91,8 +93,8 @@ export function buildArchitecture(scene, mats, { mobile }) {
     at(p, x, 0, z, g);
   });
 
-  // Motas de polvo en la luz
-  if (!mobile) g.add(dust());
+  // Motas de polvo en la luz (solo en calidad alta: main.js la registra como extra)
+  g.add(dust());
 
   scene.add(g);
   return g;
@@ -151,7 +153,7 @@ function archWindow(x, mats, viewMat) {
         [0.001, 3.25]
       ],
       new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.9, transparent: true, opacity: 0.72 }),
-      18
+      10
     );
     curtain.scale.set(1, 1, 0.45);
     at(curtain, s * (r + 0.22), 0.15, 0.12, w);
@@ -271,7 +273,7 @@ export function plant(type, mats, seed = 1) {
     leafShape.bezierCurveTo(0.07, 0.44, -0.07, 0.44, -0.12, 0.36);
     leafShape.bezierCurveTo(-0.17, 0.24, -0.12, 0.04, 0, 0);
   }
-  const leafGeo = new THREE.ShapeGeometry(leafShape, 8);
+  const leafGeo = new THREE.ShapeGeometry(leafShape, 4);
   // un poco de curvatura en la hoja
   const pos = leafGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -334,7 +336,9 @@ function dust() {
     color: '#FFF4E4'
   });
   const pts = new THREE.Points(geo, mat);
+  pts.name = 'polvo';
   pts.userData.update = (t) => {
+    if (!pts.visible) return;
     const p = geo.attributes.position;
     for (let i = 0; i < n; i++) {
       let y = p.getY(i) + Math.sin(t * 0.3 + i) * 0.0006 + 0.0007;
