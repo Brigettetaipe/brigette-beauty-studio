@@ -1,632 +1,425 @@
 import * as THREE from 'three';
-import { createDiplomaTexture, createSignTexture, tagInteractive } from '../materials.js';
+import { box, cyl, sph, torus, lathe, at, std, toTexture, softDot } from '../kit.js';
+import { signCanvas, diplomaCanvas, PALETTE } from '../materials.js';
+import { createBrigette } from '../characters.js';
+import { ROOM } from '../architecture.js';
 
-export function buildReceptionZone(scene, mats) {
+// Zona 01: Trofeos, Recepción con Brigette, Estudios y estante de productos
+export function buildReceptionZone(ctx) {
+  const { scene, mats, register, updaters } = ctx;
   const zone = new THREE.Group();
-  const animTargets = {};
-
-  // =========================================================================
-  // 1. TROFEOS — A la izquierda de la Recepción (X = -15.0)
-  // =========================================================================
-  const trophyCase = createTrophyVitrine(mats);
-  trophyCase.position.set(-15.0, 0, -2.5);
-  tagInteractive(trophyCase, 'trophies', 'Sección de Trofeos', 'Logros & Distinciones');
-  zone.add(trophyCase);
-
-  // =========================================================================
-  // 2. RECEPCIÓN CENTRAL — Brigette en la computadora con café (X = -11.6)
-  // =========================================================================
-  const receptionGroup = new THREE.Group();
-  receptionGroup.position.set(-11.6, 0, -0.5);
-
-  const deskBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.02, 0.86), mats.creamMatte);
-  deskBody.position.y = 0.51;
-  deskBody.castShadow = true;
-  deskBody.receiveShadow = true;
-  receptionGroup.add(deskBody);
-
-  for (let i = -11; i <= 11; i++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.88, 0.04), mats.gold);
-    slat.position.set(i * 0.1, 0.5, 0.44);
-    receptionGroup.add(slat);
-  }
-
-  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.08, 0.94), mats.marble);
-  deskTop.position.y = 1.06;
-  deskTop.castShadow = true;
-  receptionGroup.add(deskTop);
-
-  // Laptop
-  const laptopGroup = new THREE.Group();
-  laptopGroup.position.set(-0.2, 1.1, 0.05);
-  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.28), mats.chrome);
-  laptopBase.position.y = 0.01;
-  const laptopScreen = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.015), mats.chrome);
-  laptopScreen.position.set(0, 0.15, -0.13);
-  laptopScreen.rotation.x = -0.2;
-  const screenGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.38, 0.24),
-    new THREE.MeshBasicMaterial({ color: 0xf7f2ea })
-  );
-  screenGlow.position.set(0, 0.15, -0.14);
-  screenGlow.rotation.y = Math.PI;
-  screenGlow.rotation.x = 0.2;
-  laptopGroup.add(laptopBase, laptopScreen, screenGlow);
-  receptionGroup.add(laptopGroup);
-
-  // Coffee cup + steam
-  const coffeeGroup = new THREE.Group();
-  coffeeGroup.position.set(0.32, 1.1, 0.12);
-  const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.015, 16), mats.creamMatte);
-  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.095, 16), mats.creamMatte);
-  mug.position.y = 0.055;
-  const coffeeSurface = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.043, 0.043, 0.005, 16),
-    new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.2 })
-  );
-  coffeeSurface.position.y = 0.098;
-  coffeeGroup.add(saucer, mug, coffeeSurface);
-
-  const steamGroup = new THREE.Group();
-  const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48 });
-  for (let s = 0; s < 3; s++) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), steamMat);
-    puff.position.set(0, 0.14 + s * 0.05, 0);
-    steamGroup.add(puff);
-  }
-  coffeeGroup.add(steamGroup);
-  animTargets.coffeeSteam = steamGroup;
-  receptionGroup.add(coffeeGroup);
-
-  // Brigette Taipe seated on a BLACK chair
-  const brigette = createBrigetteAvatar(mats);
-  brigette.group.position.set(-0.08, 0, -0.62);
-  receptionGroup.add(brigette.group);
-  animTargets.brigetteHead = brigette.head;
-
-  tagInteractive(receptionGroup, 'brigette', 'Brigette Taipe en Recepción', 'Anfitriona & Fundadora');
-  zone.add(receptionGroup);
-
-  // Backlit wall sign behind reception
-  const signTex = createSignTexture('BRIGETTE TAIPE', 'Estudio de Belleza Integral');
-  const signBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(3.4, 0.86, 0.08),
-    [
-      mats.gold,
-      mats.gold,
-      mats.gold,
-      mats.gold,
-      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }),
-      mats.gold
-    ]
-  );
-  signBoard.position.set(-11.6, 2.85, -4.02);
-  signBoard.castShadow = true;
-  zone.add(signBoard);
-
-  // =========================================================================
-  // 3. ESTUDIOS — A la derecha de la Recepción (X = -8.2)
-  // =========================================================================
-  const studiesGroup = createStudiesCorner(mats);
-  studiesGroup.position.set(-8.2, 0, 0);
-  zone.add(studiesGroup);
-
-  // Retail Product Display Shelf between Studies & Waiting Room (X = -5.6)
-  const retailShelf = createRetailShelf(mats);
-  retailShelf.position.set(-5.6, 0, -3.55);
-  tagInteractive(retailShelf, 'retail', 'Estante de Productos', 'Venta & Cuidado en Casa');
-  zone.add(retailShelf);
-
-  // =========================================================================
-  // 4. SALA DE ESPERA — Sillones Rosa Pálido, TV, Comida & Perritos en Camitas
-  // =========================================================================
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.02, 3.8), mats.taupe);
-  rug.position.set(-0.6, 0.01, 0.2);
-  rug.receiveShadow = true;
-  zone.add(rug);
-
-  // Pale Pink Sofas (Sillones color rosa pálido)
-  const mainSofa = createPalePinkSofa(2.4, mats);
-  mainSofa.position.set(-1.6, 0, 1.35);
-  mainSofa.rotation.y = Math.PI; // facing TV on back wall
-  zone.add(mainSofa);
-
-  const armChair = createPalePinkSofa(1.05, mats);
-  armChair.position.set(-3.3, 0, -0.1);
-  armChair.rotation.y = Math.PI / 2.2;
-  zone.add(armChair);
-
-  // Coffee table with reading books
-  const coffeeTable = new THREE.Group();
-  coffeeTable.position.set(-1.6, 0, -0.15);
-  const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.05, 28), mats.marble);
-  tableTop.position.y = 0.42;
-  tableTop.castShadow = true;
-  const tableBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.4, 20), mats.creamMatte);
-  tableBase.position.y = 0.2;
-  coffeeTable.add(tableTop, tableBase);
-
-  [0xe9c8ce, 0xc9a96e, 0xf5efe6].forEach((col, i) => {
-    const book = new THREE.Mesh(
-      new THREE.BoxGeometry(0.3 - i * 0.03, 0.045, 0.22 - i * 0.02),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 })
-    );
-    book.position.set(-0.08, 0.47 + i * 0.048, 0.02);
-    book.rotation.y = i * 0.22;
-    coffeeTable.add(book);
-  });
-  tagInteractive(coffeeTable, 'reading', 'Rincón de Lectura', 'Pasión por los Libros');
-  zone.add(coffeeTable);
-
-  // Televisor (TV) on the pink back wall facing the pale pink sofas
-  const tvGroup = createWallTV(mats);
-  tvGroup.position.set(-1.6, 1.85, -3.98);
-  tagInteractive(tvGroup, 'tv', 'Televisor en Sala de Espera', 'Entretenimiento & Lookbooks');
-  zone.add(tvGroup);
-
-  // Zona de Comida (Snack, Pastry & Beverage Bar at X = +1.7)
-  const foodZone = createFoodZone(mats);
-  foodZone.position.set(1.75, 0, -2.9);
-  tagInteractive(foodZone, 'foodZone', 'Zona de Comida & Snacks', 'Café, Postres y Bebidas');
-  zone.add(foodZone);
-
-  // Docky & Boby en sus camitas (two cozy pet beds!)
-  const dogsGroup = new THREE.Group();
-  const dockyBed = createPetBed(0xe8c4c9, mats);
-  dockyBed.position.set(0.55, 0, 1.35);
-  const bobyBed = createPetBed(0xd9cfc3, mats);
-  bobyBed.position.set(1.55, 0, 1.45);
-
-  const docky = createStylizedDog({
-    coatColor: 0xd4a36a,
-    earColor: 0xa6733c,
-    position: [0.55, 0.07, 1.35],
-    rotationY: -0.35,
-    scale: 0.92
-  });
-  const boby = createStylizedDog({
-    coatColor: 0xf4eee6,
-    earColor: 0x7c6858,
-    position: [1.55, 0.07, 1.45],
-    rotationY: -0.65,
-    scale: 0.86
-  });
-
-  dogsGroup.add(dockyBed, bobyBed, docky.group, boby.group);
-  tagInteractive(dogsGroup, 'dogs', 'Docky & Boby en sus Camitas', 'Mascotas del Estudio');
-  zone.add(dogsGroup);
-  animTargets.dockyTail = docky.tail;
-  animTargets.bobyTail = boby.tail;
-
   scene.add(zone);
-  return animTargets;
+  const wallZ = ROOM.back + 0.06;
+
+  // ---- Vitrina de trofeos ----
+  const vitrine = trophyVitrine(mats);
+  at(vitrine, -15.05, 0, -3.45, zone);
+  register(vitrine, 'trophies', 'Vitrina de Reconocimientos', 'Sección de Trofeos', { y: 2.62 });
+
+  // ---- Recepción ----
+  const reception = new THREE.Group();
+  reception.position.set(-11.6, 0, -1.0);
+  zone.add(reception);
+  reception.add(receptionDesk(mats));
+  const brigette = createBrigette(mats);
+  at(brigette, 0, 0, -0.78, reception);
+  updaters.push(brigette.userData.update);
+  // escritorio: monitor, café con vapor, rosas, agenda de citas
+  const monitor = new THREE.Group();
+  at(monitor, -0.78, 1.1, -0.12, reception).rotation.y = 0.55;
+  at(box(0.62, 0.38, 0.025, mats.ivory, 0.02), 0, 0.33, 0, monitor);
+  at(box(0.58, 0.33, 0.005, mats.screenOff), 0, 0.34, -0.014, monitor);
+  at(cyl(0.012, 0.016, 0.16, mats.chrome, 10), 0, 0.08, 0.03, monitor);
+  at(box(0.18, 0.012, 0.13, mats.chrome, 0.004), 0, 0.006, 0.03, monitor);
+  const coffee = coffeeCup(mats);
+  at(coffee, 0.55, 1.1, 0.12, reception);
+  updaters.push(coffee.userData.update);
+  at(roseVase(mats), 1.05, 1.1, -0.05, reception);
+  at(appointmentBook(mats), 0.18, 1.1, 0.16, reception).rotation.y = -0.12;
+  register(reception, 'brigette', 'Brigette Taipe en Recepción', 'Anfitriona & Fundadora', { y: 2.05 });
+
+  // Letrero retroiluminado sobre la recepción
+  const sign = new THREE.Group();
+  at(sign, -11.6, 3.05, wallZ, zone);
+  const signTex = toTexture(signCanvas('BRIGETTE TAIPE', 'Estudio de Belleza Integral', { w: 1400, h: 340 }));
+  at(box(3.9, 1.0, 0.06, mats.lacquerBlush, 0.04), 0, 0, 0.0, sign);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.7, 0.9),
+    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4, emissive: '#FFFFFF', emissiveMap: signTex, emissiveIntensity: 0.06 })
+  );
+  at(face, 0, 0, 0.035, sign);
+  at(box(3.98, 0.035, 0.05, mats.gold), 0, 0.52, 0.03, sign);
+  at(box(3.98, 0.035, 0.05, mats.gold), 0, -0.52, 0.03, sign);
+  at(box(4.1, 1.12, 0.01, mats.ledPink), 0, 0, -0.03, sign).userData.noShadow = true;
+
+  // ---- Estudios: diplomas, consola con libros y microscopio ----
+  const sciTex = toTexture(diplomaCanvas('Bachiller en Ciencias', 'Formación científica aplicada a la cosmética y al cuidado integral.', 'Título académico'));
+  const beautyTex = toTexture(diplomaCanvas('Belleza Integral', 'Titulación completa en Estilismo, Color, Facial, Uñas, Depilación y Maquillaje.', 'Certificación profesional'));
+  const d1 = framedDiploma(sciTex, mats);
+  at(d1, -8.95, 2.3, wallZ + 0.02, zone);
+  register(d1, 'studiesScience', 'Bachiller en Ciencias', 'Sección de Estudios', { y: 3.15 });
+  const d2 = framedDiploma(beautyTex, mats);
+  at(d2, -7.45, 2.3, wallZ + 0.02, zone);
+  register(d2, 'studiesBeauty', 'Títulos en Belleza Integral', 'Sección de Estudios', { y: 3.15 });
+  const consoleT = studyConsole(mats);
+  at(consoleT, -8.2, 0, -3.72, zone);
+  register(consoleT, 'reading', 'Biblioteca & Estudio', 'Lectura y Formación', { y: 1.55 });
+
+  // ---- Estante de productos ----
+  const retail = retailShelf(mats);
+  at(retail, -5.85, 0, -3.78, zone);
+  register(retail, 'retail', 'Estante de Productos', 'Venta & Cuidado en Casa', { y: 2.75 });
+
+  return zone;
 }
 
-function createTrophyVitrine(mats) {
-  const trophyCase = new THREE.Group();
+// ---------- Piezas ----------
 
-  const ped = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.85, 0.7), mats.creamMatte);
-  ped.position.y = 0.425;
-  ped.castShadow = true;
-  trophyCase.add(ped);
+function trophyVitrine(mats) {
+  const g = new THREE.Group();
+  at(box(1.9, 0.9, 0.62, mats.lacquer, 0.03), 0, 0.45, 0, g);
+  [-0.47, 0.47].forEach((x) => at(box(0.82, 0.7, 0.01, mats.lacquerBlush, 0.01), x, 0.47, 0.315, g));
+  [-0.12, 0.12].forEach((x) => at(cyl(0.012, 0.012, 0.16, mats.gold, 8), x, 0.55, 0.33, g));
+  at(box(1.98, 0.05, 0.7, mats.marble, 0.02), 0, 0.925, 0, g);
+  // vitrina de vidrio con perfiles dorados
+  const gh = 1.6;
+  const glass = box(1.84, gh, 0.56, mats.glass);
+  at(glass, 0, 0.95 + gh / 2, 0, g);
+  glass.userData.noShadow = true;
+  [[-0.92, -0.28], [0.92, -0.28], [-0.92, 0.28], [0.92, 0.28]].forEach(([x, z]) => at(box(0.03, gh, 0.03, mats.gold), x, 0.95 + gh / 2, z, g));
+  at(box(1.9, 0.06, 0.62, mats.gold, 0.01), 0, 0.95 + gh + 0.03, 0, g);
+  at(box(1.75, 0.012, 0.3, mats.led), 0, 0.95 + gh - 0.02, 0, g).userData.noShadow = true;
+  const shelfY = 0.95 + gh * 0.5;
+  at(box(1.8, 0.018, 0.52, mats.glass), 0, shelfY, 0, g).userData.noShadow = true;
+  // trofeos variados
+  const cupA = trophyCup(mats, 1.05);
+  at(cupA, -0.55, 0.95, 0, g);
+  const star = starAward(mats);
+  at(star, 0, 0.95, 0.02, g);
+  const cupB = trophyCup(mats, 0.92);
+  at(cupB, 0.55, 0.95, 0, g);
+  const crystal = crystalAward(mats);
+  at(crystal, -0.5, shelfY + 0.01, 0, g);
+  const medal = medalStand(mats);
+  at(medal, 0.05, shelfY + 0.01, 0, g);
+  const cupC = trophyCup(mats, 0.72);
+  at(cupC, 0.55, shelfY + 0.01, 0, g);
+  // letrero
+  const tex = toTexture(signCanvas('TROFEOS', 'Reconocimientos', { w: 900, h: 260 }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.43), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+  at(sign, 0, 3.0, -0.22, g);
+  at(box(1.58, 0.5, 0.03, mats.gold, 0.01), 0, 3.0, -0.24, g);
+  return g;
+}
 
-  const pedTop = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.06, 0.76), mats.marble);
-  pedTop.position.y = 0.88;
-  trophyCase.add(pedTop);
-
-  const glassBox = new THREE.Mesh(new THREE.BoxGeometry(1.82, 1.48, 0.6), mats.clearGlass);
-  glassBox.position.y = 1.65;
-  trophyCase.add(glassBox);
-
-  const crown = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.07, 0.68), mats.gold);
-  crown.position.y = 2.42;
-  const ledTop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.025, 0.35), mats.ledThin);
-  ledTop.position.y = 2.37;
-  trophyCase.add(crown, ledTop);
-
-  const midShelf = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.03, 0.54), mats.frostedGlass);
-  midShelf.position.y = 1.62;
-  trophyCase.add(midShelf);
-
-  [-0.52, 0, 0.52].forEach((tx, idx) => {
-    const t1 = createTrophy3D(mats, 0.95 + (idx === 1 ? 0.18 : 0));
-    t1.position.set(tx, 0.91, 0);
-    const t2 = createTrophy3D(mats, 0.78);
-    t2.position.set(tx, 1.64, 0);
-    trophyCase.add(t1, t2);
-  });
-
-  const signTex = createSignTexture('TROFEOS', 'Reconocimientos');
-  const trophySign = new THREE.Mesh(
-    new THREE.BoxGeometry(1.85, 0.46, 0.05),
+function trophyCup(mats, s = 1) {
+  const g = new THREE.Group();
+  g.scale.setScalar(s);
+  at(box(0.17, 0.08, 0.17, mats.blackMatte, 0.01), 0, 0.04, 0, g);
+  at(box(0.13, 0.03, 0.13, mats.gold, 0.008), 0, 0.095, 0, g);
+  const body = lathe(
     [
-      mats.gold,
-      mats.gold,
-      mats.gold,
-      mats.gold,
-      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }),
-      mats.gold
-    ]
+      [0.001, 0.11],
+      [0.05, 0.11],
+      [0.022, 0.15],
+      [0.018, 0.24],
+      [0.045, 0.27],
+      [0.09, 0.33],
+      [0.105, 0.43],
+      [0.1, 0.44],
+      [0.08, 0.36],
+      [0.001, 0.32]
+    ],
+    mats.gold,
+    32
   );
-  trophySign.position.set(0, 2.9, -0.2);
-  trophyCase.add(trophySign);
-
-  return trophyCase;
+  g.add(body);
+  [-1, 1].forEach((s2) => {
+    const h = torus(0.045, 0.009, mats.gold, 8, 16, Math.PI * 1.2);
+    h.rotation.z = s2 > 0 ? -Math.PI * 0.6 : Math.PI * 0.4;
+    at(h, s2 * 0.1, 0.375, 0, g);
+  });
+  return g;
 }
 
-function createTrophy3D(mats, scale = 1) {
-  const t = new THREE.Group();
-  t.scale.setScalar(scale);
-
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.15), mats.charcoal);
-  base.position.y = 0.04;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.042, 0.16, 12), mats.gold);
-  stem.position.y = 0.16;
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.04, 0.17, 16), mats.gold);
-  cup.position.y = 0.31;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.012, 8, 20), mats.gold);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.4;
-  t.add(base, stem, cup, ring);
-  return t;
+function starAward(mats) {
+  const g = new THREE.Group();
+  at(cyl(0.09, 0.1, 0.07, mats.blackMatte, 24), 0, 0.035, 0, g);
+  at(cyl(0.014, 0.02, 0.32, mats.gold, 10), 0, 0.23, 0, g);
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.07 : 0.16;
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 });
+  starGeo.center();
+  const s = new THREE.Mesh(starGeo, mats.gold);
+  at(s, 0, 0.53, 0, g);
+  return g;
 }
 
-function createStudiesCorner(mats) {
-  const group = new THREE.Group();
-
-  const scienceTex = createDiplomaTexture(
-    'Bachiller en Ciencias',
-    'Formación científica aplicada a la cosmética y cuidado integral.',
-    'Título Académico'
+function crystalAward(mats) {
+  const g = new THREE.Group();
+  at(box(0.14, 0.05, 0.1, mats.blackMatte, 0.01), 0, 0.025, 0, g);
+  const crystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.11, 0),
+    new THREE.MeshPhysicalMaterial({ color: '#F8E9F0', roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.7 })
   );
-  const diploma1 = createFramedDiploma(scienceTex, mats);
-  diploma1.position.set(-0.72, 2.25, -3.96);
-  tagInteractive(diploma1, 'studiesScience', 'Bachiller en Ciencias', 'Sección de Estudios');
-  group.add(diploma1);
-
-  const beautyTex = createDiplomaTexture(
-    'Belleza Integral',
-    'Titulación completa en todas las secciones: Estilismo, Color, Facial, Uñas, Depilación y Maquillaje.',
-    'Certificación Profesional'
-  );
-  const diploma2 = createFramedDiploma(beautyTex, mats);
-  diploma2.position.set(0.72, 2.25, -3.96);
-  tagInteractive(diploma2, 'studiesBeauty', 'Títulos en Belleza Integral', 'Todas las Secciones');
-  group.add(diploma2);
-
-  // Study console with books
-  const consoleGroup = new THREE.Group();
-  consoleGroup.position.set(0, 0, -3.35);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.06, 0.52), mats.marble);
-  top.position.y = 0.85;
-  top.castShadow = true;
-  consoleGroup.add(top);
-
-  [-1.08, 1.08].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.84, 0.44), mats.gold);
-    leg.position.set(lx, 0.42, 0);
-    consoleGroup.add(leg);
-  });
-
-  const spineColors = [0xc9a96e, 0xe9c8ce, 0xd9cfc3, 0x262322, 0xf5efe6];
-  spineColors.forEach((col, i) => {
-    const b = new THREE.Mesh(
-      new THREE.BoxGeometry(0.05, 0.26 + (i % 2) * 0.04, 0.22),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
-    );
-    b.position.set(-0.82 + i * 0.06, 1.01, -0.05);
-    consoleGroup.add(b);
-  });
-
-  tagInteractive(consoleGroup, 'reading', 'Biblioteca & Estudio', 'Lectura y Formación');
-  group.add(consoleGroup);
-
-  return group;
+  crystal.scale.set(0.7, 1.6, 0.4);
+  at(crystal, 0, 0.23, 0, g);
+  return g;
 }
 
-function createFramedDiploma(tex, mats) {
-  const group = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.42, 0.05), mats.gold);
-  frame.castShadow = true;
-  const matBoard = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.04, 1.3),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 })
-  );
-  matBoard.position.z = 0.028;
-  group.add(frame, matBoard);
-  return group;
+function medalStand(mats) {
+  const g = new THREE.Group();
+  at(box(0.22, 0.03, 0.1, mats.walnut, 0.008), 0, 0.015, 0, g);
+  at(box(0.02, 0.36, 0.02, mats.gold), -0.09, 0.2, 0, g);
+  at(box(0.02, 0.36, 0.02, mats.gold), 0.09, 0.2, 0, g);
+  at(box(0.2, 0.02, 0.02, mats.gold), 0, 0.38, 0, g);
+  const ribbon = box(0.05, 0.16, 0.008, std('#D86C86', { roughness: 0.6 }));
+  at(ribbon, 0, 0.3, 0.01, g);
+  const disc = cyl(0.055, 0.055, 0.012, mats.gold, 28);
+  disc.rotation.x = Math.PI / 2;
+  at(disc, 0, 0.19, 0.015, g);
+  return g;
 }
 
-function createPalePinkSofa(width, mats) {
-  const sofa = new THREE.Group();
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(width, 0.36, 0.9), mats.palePinkSofa);
-  seat.position.y = 0.28;
-  seat.castShadow = true;
-  sofa.add(seat);
-
-  const backrest = new THREE.Mesh(new THREE.BoxGeometry(width, 0.56, 0.22), mats.palePinkSofa);
-  backrest.position.set(0, 0.64, -0.34);
-  backrest.castShadow = true;
-  sofa.add(backrest);
-
-  [-width / 2 + 0.11, width / 2 - 0.11].forEach((ax) => {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.9), mats.palePinkSofa);
-    arm.position.set(ax, 0.4, 0);
-    arm.castShadow = true;
-    sofa.add(arm);
-  });
-
-  // Black minimalist legs
-  [-width / 2 + 0.15, width / 2 - 0.15].forEach((lx) => {
-    [-0.35, 0.35].forEach((lz) => {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.1, 8), mats.chairBlack);
-      leg.position.set(lx, 0.05, lz);
-      sofa.add(leg);
-    });
-  });
-
-  return sofa;
+function receptionDesk(mats) {
+  const g = new THREE.Group();
+  // frente curvo acanalado (lacado crema con estrías doradas)
+  const W = 2.8;
+  const H = 1.04;
+  at(box(W, H, 0.8, mats.lacquer, 0.06), 0, H / 2, 0, g);
+  const fluteGeo = new THREE.CylinderGeometry(0.035, 0.035, H - 0.18, 10);
+  const n = 30;
+  const flutes = new THREE.InstancedMesh(fluteGeo, mats.lacquerBlush, n);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    m.makeTranslation(-W / 2 + 0.12 + i * ((W - 0.24) / (n - 1)), H / 2 + 0.02, 0.405);
+    flutes.setMatrixAt(i, m);
+  }
+  flutes.castShadow = true;
+  g.add(flutes);
+  at(box(W + 0.02, 0.04, 0.04, mats.gold), 0, 0.1, 0.41, g);
+  at(box(W + 0.02, 0.04, 0.04, mats.gold), 0, H - 0.05, 0.41, g);
+  // cubierta de mármol con canto dorado
+  at(box(W + 0.16, 0.06, 0.94, mats.marble, 0.02), 0, H + 0.03, 0, g);
+  at(box(W + 0.17, 0.012, 0.95, mats.gold), 0, H, 0, g);
+  // monograma BT
+  const mono = lathe([[0.001, 0], [0.2, 0], [0.2, 0.02], [0.001, 0.02]], mats.gold, 40);
+  mono.rotation.x = Math.PI / 2;
+  at(mono, 0, 0.58, 0.44, g);
+  const tex = toTexture(monogramCanvas());
+  const plate = new THREE.Mesh(new THREE.CircleGeometry(0.185, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
+  at(plate, 0, 0.58, 0.462, g);
+  return g;
 }
 
-function createWallTV(mats) {
-  const tv = new THREE.Group();
-
-  // Sleek black bezel
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.22, 0.06), mats.chairBlack);
-  frame.castShadow = true;
-  tv.add(frame);
-
-  // Subtle glowing screen with studio lookbook gradient
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 288;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 512, 288);
-  grad.addColorStop(0, '#f7dce0');
-  grad.addColorStop(1, '#fffaf5');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 288);
-  ctx.fillStyle = '#2d2926';
-  ctx.font = '600 32px Georgia, serif';
+function monogramCanvas() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FBF6F1';
+  ctx.beginPath();
+  ctx.arc(128, 128, 128, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#C9A15E';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(128, 128, 112, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#A64B5E';
+  ctx.font = "600 112px 'Cormorant Garamond', Georgia, serif";
   ctx.textAlign = 'center';
-  ctx.fillText('BRIGETTE TAIPE STUDIO', 256, 138);
-  ctx.fillStyle = '#9a7b45';
-  ctx.font = '16px Arial, sans-serif';
-  ctx.fillText('BELLEZA INTEGRAL • BIENVENIDA', 256, 174);
-
-  const screenTex = new THREE.CanvasTexture(canvas);
-  screenTex.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.98, 1.1),
-    new THREE.MeshBasicMaterial({ map: screenTex })
-  );
-  screen.position.z = 0.032;
-  tv.add(screen);
-
-  // Thin LED backlight halo behind TV
-  const backLed = new THREE.Mesh(new THREE.BoxGeometry(2.14, 1.26, 0.02), mats.ledThin);
-  backLed.position.z = -0.025;
-  tv.add(backLed);
-
-  return tv;
+  ctx.textBaseline = 'middle';
+  ctx.fillText('BT', 128, 136);
+  return c;
 }
 
-function createFoodZone(mats) {
-  const food = new THREE.Group();
-
-  // Marble & cream snack bar counter
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.92, 0.65), mats.creamMatte);
-  counter.position.y = 0.46;
-  counter.castShadow = true;
-  food.add(counter);
-
-  const top = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.06, 0.72), mats.marble);
-  top.position.y = 0.95;
-  top.castShadow = true;
-  food.add(top);
-
-  // Glass pastry dome with mini cupcakes/macarons
-  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.02, 18), mats.gold);
-  plate.position.set(-0.38, 0.99, 0.05);
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.19, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    mats.clearGlass
-  );
-  dome.position.set(-0.38, 1.0, 0.05);
-  food.add(plate, dome);
-
-  [0xf2a7b3, 0xe8c488, 0xd8b4a0].forEach((col, i) => {
-    const pastry = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 10, 8),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
-    );
-    pastry.position.set(-0.44 + i * 0.06, 1.03, 0.05 + (i % 2) * 0.04);
-    food.add(pastry);
-  });
-
-  // Coffee / Tea Dispenser & Cups
-  const dispenser = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.26), mats.chairBlack);
-  dispenser.position.set(0.42, 1.16, -0.05);
-  const cup1 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.08, 12), mats.palePinkSofa);
-  cup1.position.set(0.12, 1.02, 0.12);
-  const cup2 = cup1.clone();
-  cup2.position.set(0.22, 1.02, 0.12);
-  food.add(dispenser, cup1, cup2);
-
-  // Sign above food zone
-  const signTex = createSignTexture('ZONA DE COMIDA', 'Snacks, Café & Bebidas');
-  const sign = new THREE.Mesh(
-    new THREE.BoxGeometry(1.6, 0.42, 0.04),
-    [
-      mats.gold,
-      mats.gold,
-      mats.gold,
-      mats.gold,
-      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }),
-      mats.gold
-    ]
-  );
-  sign.position.set(0, 2.05, -0.9);
-  food.add(sign);
-
-  return food;
+function coffeeCup(mats) {
+  const g = new THREE.Group();
+  const saucer = lathe([[0.001, 0], [0.07, 0], [0.085, 0.012], [0.08, 0.016], [0.001, 0.01]], mats.ceramic, 28);
+  g.add(saucer);
+  const cup = lathe([[0.001, 0.012], [0.03, 0.012], [0.045, 0.04], [0.05, 0.09], [0.046, 0.09], [0.04, 0.045], [0.001, 0.03]], mats.ceramic, 28);
+  g.add(cup);
+  at(cyl(0.044, 0.044, 0.004, std('#5C3A21', { roughness: 0.15 }), 24), 0, 0.08, 0, g);
+  const handle = torus(0.022, 0.006, mats.ceramic, 8, 16, Math.PI * 1.3);
+  handle.rotation.z = -Math.PI * 0.65;
+  at(handle, 0.055, 0.058, 0, g);
+  // vapor
+  const steam = new THREE.Group();
+  const mat = new THREE.SpriteMaterial({ map: softDot(), transparent: true, opacity: 0.4, depthWrite: false, color: '#FFFFFF' });
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Sprite(mat.clone());
+    steam.add(s);
+  }
+  g.add(steam);
+  g.userData.update = (t) => {
+    steam.children.forEach((s, i) => {
+      const c = (t * 0.45 + i / 5) % 1;
+      s.position.set(Math.sin(t * 1.7 + i * 2) * 0.02 * c, 0.11 + c * 0.32, 0);
+      s.scale.setScalar(0.05 + c * 0.1);
+      s.material.opacity = Math.sin(c * Math.PI) * 0.42;
+    });
+  };
+  return g;
 }
 
-function createPetBed(cushionColor, mats) {
-  const bed = new THREE.Group();
-  const outerRim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.38, 0.1, 12, 24),
-    mats.taupe
-  );
-  outerRim.rotation.x = Math.PI / 2;
-  outerRim.position.y = 0.09;
-  outerRim.castShadow = true;
-
-  const cushion = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.35, 0.35, 0.08, 20),
-    new THREE.MeshStandardMaterial({ color: cushionColor, roughness: 0.9 })
-  );
-  cushion.position.y = 0.05;
-  bed.add(outerRim, cushion);
-  return bed;
+export function roseVase(mats, { petals = '#E07C93', count = 5 } = {}) {
+  const g = new THREE.Group();
+  const vase = lathe([[0.001, 0], [0.05, 0], [0.07, 0.06], [0.05, 0.16], [0.035, 0.2], [0.042, 0.22], [0.001, 0.2]], mats.glass, 24);
+  g.add(vase);
+  const stemMat = std('#5E8A5A', { roughness: 0.6 });
+  const roseMat = std(petals, { roughness: 0.6 });
+  const roseLight = std('#F4B6C3', { roughness: 0.6 });
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const lean = 0.18;
+    const stem = new THREE.Group();
+    stem.position.set(0, 0.04, 0);
+    stem.rotation.set(Math.sin(a) * lean, 0, Math.cos(a) * lean);
+    at(cyl(0.004, 0.004, 0.3, stemMat, 5), 0, 0.15, 0, stem);
+    const bloom = sph(0.032, i % 2 ? roseLight : roseMat, 12, 10);
+    bloom.scale.set(1, 0.85, 1);
+    at(bloom, 0, 0.31, 0, stem);
+    at(torus(0.024, 0.009, i % 2 ? roseLight : roseMat, 6, 12), 0, 0.322, 0, stem).rotation.x = Math.PI / 2;
+    g.add(stem);
+  }
+  return g;
 }
 
-function createStylizedDog({ coatColor, earColor, position, rotationY, scale }) {
-  const group = new THREE.Group();
-  group.position.set(...position);
-  group.rotation.y = rotationY;
-  group.scale.setScalar(scale);
-
-  const coatMat = new THREE.MeshStandardMaterial({ color: coatColor, roughness: 0.85 });
-  const earMat = new THREE.MeshStandardMaterial({ color: earColor, roughness: 0.85 });
-  const noseMat = new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.3 });
-
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.28, 6, 12), coatMat);
-  body.rotation.x = Math.PI / 2;
-  body.position.set(0, 0.2, 0);
-  body.castShadow = true;
-  group.add(body);
-
-  [
-    [-0.09, 0.14],
-    [0.09, 0.14],
-    [-0.09, -0.14],
-    [0.09, -0.14]
-  ].forEach(([lx, lz]) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.16, 8), coatMat);
-    leg.position.set(lx, 0.08, lz);
-    group.add(leg);
-  });
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), coatMat);
-  head.position.set(0, 0.35, 0.22);
-  head.castShadow = true;
-  group.add(head);
-
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), coatMat);
-  snout.position.set(0, 0.32, 0.34);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), noseMat);
-  nose.position.set(0, 0.34, 0.4);
-  group.add(snout, nose);
-
-  [-0.055, 0.055].forEach((ex) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), noseMat);
-    eye.position.set(ex, 0.38, 0.33);
-    group.add(eye);
-  });
-
-  [-0.12, 0.12].forEach((ex, i) => {
-    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.09, 4, 8), earMat);
-    ear.position.set(ex, 0.33, 0.2);
-    ear.rotation.z = i === 0 ? 0.35 : -0.35;
-    group.add(ear);
-  });
-
-  const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.24, -0.2);
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.14, 4, 8), earMat);
-  tail.position.set(0, 0.08, -0.04);
-  tail.rotation.x = -0.6;
-  tailPivot.add(tail);
-  group.add(tailPivot);
-
-  return { group, tail: tailPivot };
+function appointmentBook(mats) {
+  const g = new THREE.Group();
+  const cover = box(0.34, 0.012, 0.24, std('#E5B7C1', { roughness: 0.6 }), 0.004);
+  at(cover, 0, 0.006, 0, g);
+  const pages = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.22), new THREE.MeshStandardMaterial({ map: toTexture(agendaCanvas()), roughness: 0.8 }));
+  pages.rotation.x = -Math.PI / 2;
+  at(pages, 0, 0.0135, 0, g);
+  const pen = cyl(0.005, 0.005, 0.15, mats.gold, 8);
+  pen.rotation.z = Math.PI / 2;
+  pen.rotation.y = 0.4;
+  at(pen, 0.05, 0.02, 0.07, g);
+  return g;
 }
 
-function createBrigetteAvatar(mats) {
-  const group = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6bca2, roughness: 0.65 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: 0.55 });
-
-  // Black swivel chair
-  const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.08), mats.chairBlack);
-  chairBack.position.set(0, 0.92, -0.24);
-  group.add(chairBack);
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.54, 14), mats.creamMatte);
-  torso.position.set(0, 0.96, 0);
-  torso.castShadow = true;
-  group.add(torso);
-
-  [-0.2, 0.2].forEach((ax) => {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.3, 6, 10), mats.creamMatte);
-    arm.position.set(ax, 1.0, 0.16);
-    arm.rotation.x = Math.PI / 2.6;
-    group.add(arm);
+function agendaCanvas() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 352;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFDF9';
+  ctx.fillRect(0, 0, 512, 352);
+  ctx.fillStyle = '#E9D9C6';
+  ctx.fillRect(254, 0, 4, 352);
+  ctx.strokeStyle = 'rgba(94,93,89,0.25)';
+  for (let y = 60; y < 340; y += 30) {
+    ctx.beginPath();
+    ctx.moveTo(20, y);
+    ctx.lineTo(236, y);
+    ctx.moveTo(276, y);
+    ctx.lineTo(492, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#A64B5E';
+  ctx.font = "600 26px 'Plus Jakarta Sans', sans-serif";
+  ctx.fillText('Citas', 24, 40);
+  const cols = ['#E8B9C3', '#D9C29A', '#C5D6BC', '#E8B9C3', '#D9C29A'];
+  cols.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(24 + (i % 2) * 260, 68 + i * 52, 140 + (i % 3) * 30, 18);
   });
-
-  const head = new THREE.Group();
-  head.position.set(0, 1.38, 0.02);
-
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 14), skinMat);
-  face.castShadow = true;
-  head.add(face);
-
-  const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.158, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
-    hairMat
-  );
-  hairCap.rotation.x = -0.25;
-  const hairBun = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), hairMat);
-  hairBun.position.set(0, -0.02, -0.17);
-  head.add(hairCap, hairBun);
-
-  group.add(head);
-  return { group, head };
+  return c;
 }
 
-function createRetailShelf(mats) {
-  const shelfGroup = new THREE.Group();
-  const backPanel = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.3, 0.08), mats.creamMatte);
-  backPanel.position.y = 1.15;
-  backPanel.castShadow = true;
-  shelfGroup.add(backPanel);
+function framedDiploma(tex, mats) {
+  const g = new THREE.Group();
+  at(box(1.12, 1.4, 0.06, mats.gold, 0.015), 0, 0, 0, g);
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 1.24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+  at(paper, 0, 0, 0.032, g);
+  // luz de cuadro
+  at(box(0.5, 0.035, 0.05, mats.gold, 0.01), 0, 0.78, 0.12, g);
+  at(box(0.06, 0.04, 0.1, mats.gold), 0, 0.76, 0.06, g);
+  at(box(0.44, 0.012, 0.02, mats.led), 0, 0.76, 0.13, g).userData.noShadow = true;
+  return g;
+}
 
-  const bottleColors = [0xf5efe6, 0xe9c8ce, 0xc9a96e, 0xd8dfd5];
+function studyConsole(mats) {
+  const g = new THREE.Group();
+  at(box(2.4, 0.06, 0.46, mats.marble, 0.02), 0, 0.86, 0, g);
+  [-1.1, 1.1].forEach((x) => {
+    at(box(0.05, 0.84, 0.05, mats.gold), x, 0.42, -0.17, g);
+    at(box(0.05, 0.84, 0.05, mats.gold), x, 0.42, 0.17, g);
+    at(box(0.05, 0.04, 0.4, mats.gold), x, 0.04, 0, g);
+  });
+  at(box(2.2, 0.03, 0.36, mats.walnut, 0.01), 0, 0.3, 0, g);
+  // libros de pie
+  const spines = ['#C9A15E', '#E9C3CB', '#D8CBBE', '#2B2420', '#F6EFE6', '#A64B5E', '#9AAE8F'];
+  spines.forEach((c, i) => {
+    const h = 0.24 + (i % 3) * 0.04;
+    at(box(0.045, h, 0.2, std(c, { roughness: 0.65 }), 0.004), -0.95 + i * 0.052, 0.89 + h / 2, 0, g).rotation.z = i === 6 ? -0.25 : 0;
+  });
+  // libros apilados abajo
+  ['#E9C3CB', '#F6EFE6', '#C9A15E'].forEach((c, i) => at(box(0.34 - i * 0.03, 0.05, 0.24, std(c), 0.006), 0.7, 0.34 + i * 0.05, 0, g));
+  // microscopio (Bachiller en Ciencias)
+  const mic = new THREE.Group();
+  at(mic, 0.55, 0.89, 0, g);
+  at(box(0.16, 0.025, 0.2, mats.ivory, 0.01), 0, 0.0125, 0, mic);
+  const arm = box(0.04, 0.26, 0.06, mats.ivory, 0.015);
+  arm.rotation.x = 0.3;
+  at(arm, 0, 0.14, -0.06, mic);
+  at(box(0.12, 0.015, 0.1, mats.blackMatte), 0, 0.1, 0.02, mic);
+  const tubeM = cyl(0.022, 0.026, 0.18, mats.chrome, 16);
+  tubeM.rotation.x = -0.35;
+  at(tubeM, 0, 0.28, 0.0, mic);
+  at(cyl(0.016, 0.016, 0.05, mats.blackMatte, 12), 0, 0.38, -0.035, mic).rotation.x = -0.35;
+  // lámpara de lectura
+  const lamp = new THREE.Group();
+  at(lamp, 0.0, 0.89, -0.05, g);
+  at(cyl(0.07, 0.08, 0.02, mats.gold, 20), 0, 0.01, 0, lamp);
+  at(cyl(0.008, 0.008, 0.4, mats.gold, 8), 0, 0.21, 0, lamp);
+  const shade = lathe([[0.04, 0], [0.11, -0.12], [0.1, -0.13]], new THREE.MeshStandardMaterial({ color: PALETTE.blush, roughness: 0.6, side: THREE.DoubleSide }), 24);
+  at(shade, 0, 0.5, 0, lamp);
+  at(sph(0.03, mats.led, 10, 8), 0, 0.4, 0, lamp);
+  return g;
+}
+
+function retailShelf(mats) {
+  const g = new THREE.Group();
+  const W = 1.6;
+  const H = 2.45;
+  // marco en arco lacado rosa
+  at(box(W, 0.12, 0.36, mats.lacquerBlush, 0.02), 0, 0.06, 0, g);
+  at(box(0.08, H, 0.36, mats.lacquerBlush, 0.02), -W / 2 + 0.04, H / 2, 0, g);
+  at(box(0.08, H, 0.36, mats.lacquerBlush, 0.02), W / 2 - 0.04, H / 2, 0, g);
+  const arch = torus(W / 2 - 0.04, 0.05, mats.lacquerBlush, 10, 40, Math.PI);
+  arch.scale.set(1, 1, 3.4);
+  at(arch, 0, H, 0, g);
+  at(box(W - 0.1, H + 0.5, 0.02, mats.wainscot), 0, (H + 0.5) / 2, -0.17, g);
+  at(box(0.012, H - 0.2, 0.012, mats.led), -W / 2 + 0.1, H / 2, 0.12, g).userData.noShadow = true;
+  // repisas de vidrio con productos
+  const colors = ['#FFFFFF', '#F2D2D8', '#E6CDA0', '#D8E2D3', '#2B2420', '#F6EFE6'];
+  const r = (i) => ((i * 9301 + 49297) % 233280) / 233280;
   for (let s = 0; s < 4; s++) {
-    const sy = 0.45 + s * 0.52;
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.34), mats.marble);
-    plank.position.set(0, sy, 0.17);
-    shelfGroup.add(plank);
-
-    for (let b = -2; b <= 2; b++) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: bottleColors[(s + b + 4) % bottleColors.length],
-        roughness: 0.25,
-        metalness: 0.1
-      });
-      const isJar = (s + b) % 2 === 0;
-      const item = isJar
-        ? new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.085, 12), mat)
-        : new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.17, 12), mat);
-      item.position.set(b * 0.26, sy + (isJar ? 0.06 : 0.1), 0.18);
-      shelfGroup.add(item);
-
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 10), mats.gold);
-      cap.position.set(b * 0.26, sy + (isJar ? 0.11 : 0.195), 0.18);
-      shelfGroup.add(cap);
+    const y = 0.42 + s * 0.52;
+    at(box(W - 0.18, 0.02, 0.3, mats.glass), 0, y, 0, g).userData.noShadow = true;
+    at(box(W - 0.18, 0.012, 0.012, mats.gold), 0, y, 0.15, g);
+    for (let b = 0; b < 5; b++) {
+      const x = -0.52 + b * 0.26;
+      const mat = std(colors[(s * 2 + b) % colors.length], { roughness: 0.22 });
+      const kind = (s + b) % 3;
+      if (kind === 0) {
+        at(lathe([[0.001, 0], [0.04, 0], [0.042, 0.15], [0.018, 0.17], [0.012, 0.2], [0.001, 0.2]], mat, 16), x, y + 0.01, 0, g);
+        at(cyl(0.008, 0.008, 0.04, mats.gold, 8), x, y + 0.23, 0, g);
+      } else if (kind === 1) {
+        at(cyl(0.055, 0.055, 0.075, mat, 20), x, y + 0.048, 0, g);
+        at(cyl(0.057, 0.057, 0.025, mats.gold, 20), x, y + 0.098, 0, g);
+      } else {
+        at(box(0.07, 0.17 + r(s + b) * 0.04, 0.05, mat, 0.012), x, y + 0.1, 0, g);
+        at(cyl(0.012, 0.016, 0.03, mats.blackMatte, 10), x, y + 0.2 + r(s + b) * 0.04, 0, g);
+      }
     }
   }
-
-  return shelfGroup;
+  return g;
 }

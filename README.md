@@ -1,6 +1,6 @@
 # Brigette Taipe · Estudio de Belleza Integral 3D
 
-Estudio de Belleza Integral en 3D de Brigette Taipe: un salón que se recorre por 5 zonas (Recepción, trofeos y estudios; Espera, TV y comida; Estilismo y habilidades; Lavado e insumos; Manicura y cabina), con sus perritos Docky y Boby.
+Estudio de Belleza Integral en 3D de Brigette Taipe: un salón de paredes rosa y piso de nogal que se recorre por 5 zonas (Recepción, trofeos y estudios; Espera, TV y comida; Estilismo y habilidades; Lavado e insumos; Manicura y cabina). Brigette atiende en la recepción con su café, y sus perritos Docky y Boby descansan en sus camitas.
 
 **Página publicada:** pendiente
 
@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Abre la dirección que aparece (normalmente http://localhost:5173).
+Abre la dirección que aparece (normalmente http://localhost:5173). Cada zona tiene su dirección: `#zona-1` … `#zona-5` al final de la dirección abre directo esa zona.
 
 Para ver la versión final, igual a la publicada: `npm run build` y después `npm run preview`.
 
@@ -30,16 +30,18 @@ Todo el texto está en `src/data/studioData.js`. Cambia ahí lo que quieras sin 
 
 ## Estructura
 
-- `src/data/studioData.js`: todos los textos: zonas y objetos.
-- `src/main.js`: arranque, cámara, interacción y navegación.
-- `src/scene/architecture.js`: paredes, piso y estructura del salón.
-- `src/scene/zones/receptionZone.js`: recepción.
-- `src/scene/zones/achievementsZone.js`: trofeos y estudios.
-- `src/scene/zones/stylingZone.js`: estilismo.
-- `src/scene/zones/washZone.js`: lavado.
-- `src/scene/zones/servicesZone.js`: manicura y cabina.
-- `src/scene/materials.js`: materiales.
-- `src/style.css`: estilos de la interfaz.
+- `src/data/studioData.js`: todos los textos: perfil, las 5 zonas y cada objeto que se puede descubrir.
+- `src/main.js`: arranque, luces, cámara, recorrido, puntos para descubrir, panel y navegación.
+- `src/scene/architecture.js`: salón: piso en espiga, paredes, ventanas en arco, techo con tiras LED, lámparas y plantas.
+- `src/scene/characters.js`: Brigette en la recepción y los perritos Docky y Boby con sus camitas.
+- `src/scene/zones/receptionZone.js`: vitrina de trofeos, recepción, letrero, diplomas, consola de estudio y estante de productos.
+- `src/scene/zones/waitingZone.js`: sala de espera: TV con lookbook, sillones rosa pálido, mesa de lectura, zona de comida y perritos.
+- `src/scene/zones/stylingZone.js`: estaciones de estilismo (espejos LED, sillas negras, carritos) y las 6 habilidades en 3D.
+- `src/scene/zones/washZone.js`: lavacabezas, tablero eléctrico, extractor de aire y estante de insumos.
+- `src/scene/zones/servicesZone.js`: manicura, exhibidor de esmaltes, pedicura spa y cabina facial.
+- `src/scene/materials.js`: materiales, texturas (parquet, mármol) y letreros dibujados en canvas.
+- `src/scene/kit.js`: piezas reutilizables: geometrías, canvas y etiquetas.
+- `src/style.css`: estilos de la interfaz (tema claro).
 
 ## Otras formas de publicarla
 

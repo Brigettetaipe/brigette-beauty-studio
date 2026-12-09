@@ -1,11 +1,54 @@
+// Posición de la cámara en cada zona (x a lo largo del estudio)
 export const ZONES = {
-  reception: { x: -11.6, y: 2.35, z: 8.6, lookX: -11.6, lookY: 1.55 },
-  waiting: { x: -0.5, y: 2.35, z: 8.0, lookX: -0.5, lookY: 1.45 },
-  styling: { x: 8.7, y: 2.45, z: 8.0, lookX: 8.7, lookY: 1.6 },
-  wash: { x: 16.0, y: 2.45, z: 8.2, lookX: 16.0, lookY: 1.5 },
-  services: { x: 24.8, y: 2.45, z: 8.4, lookX: 24.8, lookY: 1.45 },
-  overview: { x: 6.5, y: 5.8, z: 24.0, lookX: 6.5, lookY: 1.5 }
+  reception: { x: -10.7 },
+  waiting: { x: -0.55 },
+  styling: { x: 8.65 },
+  wash: { x: 16.1 },
+  services: { x: 25.4 },
+  overview: { x: 6.9 }
 };
+
+export const PROFILE = {
+  name: 'Brigette Taipe',
+  role: 'Especialista en Belleza Integral · Bachiller en Ciencias',
+  intro:
+    'Recorre mi estudio: la recepción con mis trofeos y estudios, la sala de espera con Docky y Boby, el estilismo, el lavado y la cabina. Haz clic en lo que te llame la atención.',
+  tags: ['Estilismo', 'Colorimetría', 'Manicura', 'Facial', 'Depilación', 'Maquillaje']
+};
+
+// Las 5 zonas del recorrido, en orden
+export const ZONE_INFO = [
+  {
+    key: 'reception',
+    short: 'Recepción',
+    name: 'Recepción, Trofeos & Estudios',
+    desc: 'Brigette te recibe con un buen café, rodeada de sus trofeos y de sus títulos en Ciencias y Belleza Integral.'
+  },
+  {
+    key: 'waiting',
+    short: 'Espera',
+    name: 'Espera, TV & Comida',
+    desc: 'Sillones rosa pálido, lookbooks en la TV, café y postres, y Docky y Boby descansando en sus camitas.'
+  },
+  {
+    key: 'styling',
+    short: 'Estilismo',
+    name: 'Estilismo & Habilidades',
+    desc: 'Dos estaciones con espejos de tiras LED y sillas negras, y sus seis habilidades flotando en 3D.'
+  },
+  {
+    key: 'wash',
+    short: 'Lavado',
+    name: 'Lavado & Insumos',
+    desc: 'Dos lavacabezas con agua caliente, buena ventilación, tablero eléctrico y un estante completo de insumos.'
+  },
+  {
+    key: 'services',
+    short: 'Manicura',
+    name: 'Manicura & Cabina',
+    desc: 'Esmaltes en la pared y en el mostrador, pedicura spa y una cabina privada para facial y depilación.'
+  }
+];
 
 export const INTERACTIVE_ITEMS = {
   brigette: {

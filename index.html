@@ -2,81 +2,107 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="only light" />
+    <meta name="theme-color" content="#F5F4ED" />
     <title>Brigette Taipe — Estudio de Belleza Integral 3D</title>
+    <meta name="description" content="Recorre en 3D el Estudio de Belleza Integral de Brigette Taipe: recepción con trofeos y estudios, sala de espera con Docky y Boby, estilismo, lavado, manicura y cabina facial." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23FAF9F5' stroke='%23C9A15E' stroke-width='3'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Georgia,serif' font-size='28' font-weight='600' fill='%23A64B5E'%3EBT%3C/text%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
-    <div id="canvas-container"></div>
+    <canvas id="scene" aria-label="Estudio de belleza de Brigette Taipe en 3D"></canvas>
 
-    <!-- Minimalist Top Brand Bar -->
-    <header class="top-bar">
-      <div class="brand-mark">
-        <span class="brand-dot"></span>
-        <div>
-          <h1>BRIGETTE TAIPE</h1>
-          <p>Estudio de Belleza Integral</p>
+    <!-- Portada -->
+    <div class="intro" id="intro">
+      <div class="intro-card">
+        <div class="intro-mark" aria-hidden="true">BT</div>
+        <div class="intro-kicker"><span class="pulse"></span>Estudio de Belleza Integral · 3D</div>
+        <h1 class="intro-title">Brigette Taipe</h1>
+        <p class="intro-role" id="intro-role"></p>
+        <p class="intro-text" id="intro-text"></p>
+        <ul class="intro-tags" id="intro-tags"></ul>
+        <button class="btn-primary" id="btn-enter" disabled>
+          <span class="btn-label">Preparando el estudio…</span>
+          <span class="btn-bar"><span id="load-bar"></span></span>
+        </button>
+        <div class="intro-keys">
+          <span class="desk-only"><kbd>rueda</kbd> o <kbd>←</kbd><kbd>→</kbd> recorrer</span>
+          <span class="desk-only"><kbd>clic</kbd> descubrir</span>
+          <span class="touch-only">Desliza para recorrer · toca los puntos para descubrir</span>
         </div>
       </div>
+    </div>
 
-      <div class="top-actions">
-        <div class="hint-pill" id="scroll-hint">
-          <span>Desliza horizontalmente o usa la rueda del ratón</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
+    <!-- Barra superior -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">BT</span>
+        <div class="brand-text">
+          <strong>Brigette Taipe</strong>
+          <span>Estudio de Belleza Integral</span>
         </div>
-        <button class="btn-outline" id="btn-overview">Vista General</button>
+      </div>
+      <div class="top-actions">
+        <div class="found" title="Rincones descubiertos">
+          <span class="found-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /><circle id="found-arc" cx="18" cy="18" r="15" /></svg></span>
+          <span><b id="found-n">0</b><span class="found-total" id="found-total">/21</span><span class="found-k"> descubiertos</span></span>
+        </div>
+        <button class="btn-ghost" id="btn-overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+          <span id="overview-label">Vista general</span>
+        </button>
       </div>
     </header>
 
-    <!-- Hover Tooltip -->
-    <div id="hover-tooltip" class="hover-tooltip hidden">
-      <span id="tooltip-tag" class="tooltip-tag"></span>
-      <strong id="tooltip-title"></strong>
-    </div>
-
-    <!-- Interactive Detail Card (appears when clicking 3D elements) -->
-    <aside id="detail-card" class="detail-card hidden" aria-live="polite">
-      <button id="close-card" class="close-btn" aria-label="Cerrar detalle">&times;</button>
-      <span id="card-category" class="card-category"></span>
-      <h2 id="card-title"></h2>
-      <p id="card-description"></p>
-      <ul id="card-list" class="card-list"></ul>
+    <!-- Zona actual -->
+    <aside class="station" id="station">
+      <div class="station-tag"><span id="station-num">01</span><span class="sep">/ 05</span></div>
+      <h2 class="station-title" id="station-title"></h2>
+      <p class="station-desc" id="station-desc"></p>
     </aside>
 
-    <!-- Bottom Horizontal Zone Navigation -->
-    <nav class="zone-nav" aria-label="Zonas del estudio">
-      <div class="progress-track">
-        <div id="progress-fill" class="progress-fill"></div>
-      </div>
-      <div class="zone-buttons">
-        <button class="zone-btn active" data-zone="reception">
-          <span class="zone-num">01</span>
-          <span class="zone-name">Recepción, Trofeos &amp; Estudios</span>
-        </button>
-        <button class="zone-btn" data-zone="waiting">
-          <span class="zone-num">02</span>
-          <span class="zone-name">Espera, TV &amp; Comida</span>
-        </button>
-        <button class="zone-btn" data-zone="styling">
-          <span class="zone-num">03</span>
-          <span class="zone-name">Estilismo &amp; Habilidades</span>
-        </button>
-        <button class="zone-btn" data-zone="wash">
-          <span class="zone-num">04</span>
-          <span class="zone-name">Lavado &amp; Insumos</span>
-        </button>
-        <button class="zone-btn" data-zone="services">
-          <span class="zone-num">05</span>
-          <span class="zone-name">Manicura &amp; Cabina</span>
+    <!-- Puntos para descubrir -->
+    <div class="hotspots" id="hotspots" aria-label="Objetos para descubrir"></div>
+
+    <!-- Detalle -->
+    <section class="panel" id="panel" aria-live="polite" aria-hidden="true">
+      <div class="panel-head">
+        <span class="panel-badge" id="panel-badge"></span>
+        <button class="icon-btn" id="panel-close" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
+      <h3 class="panel-title" id="panel-title"></h3>
+      <p class="panel-body" id="panel-body"></p>
+      <ul class="panel-list" id="panel-list"></ul>
+      <p class="panel-hint" id="panel-hint"></p>
+    </section>
+
+    <div class="tooltip" id="tooltip" role="tooltip"><span class="tt-tag" id="tt-tag"></span><strong id="tt-title"></strong></div>
+    <div class="hint" id="hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      <span class="desk-only">Usa la rueda, arrastra o las flechas para recorrer el estudio</span>
+      <span class="touch-only">Desliza para recorrer el estudio</span>
+    </div>
+
+    <!-- Navegación por zonas -->
+    <nav class="dock" aria-label="Zonas del estudio">
+      <button class="dock-arrow" id="btn-prev" aria-label="Zona anterior">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+      </button>
+      <div class="dock-track">
+        <div class="dock-progress"><span id="dock-progress"></span></div>
+        <div class="dock-items" id="dock-items"></div>
+      </div>
+      <button class="dock-arrow" id="btn-next" aria-label="Zona siguiente">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
     </nav>
 
     <script type="module" src="/src/main.js"></script>
