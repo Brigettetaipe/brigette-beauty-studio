@@ -109,7 +109,7 @@ curl -sI "$URL$JS" | head -1                      # también 200
 
 ```bash
 npm run build
-cd dist && zip -r ../subir-a-netlify.zip . && cd ..
+rm -f subir-a-netlify.zip && cd dist && zip -r ../subir-a-netlify.zip . && cd ..
 ```
 
    En Windows: `npm run build`, abre la carpeta `dist`, selecciona todo lo que hay adentro → clic derecho → **Comprimir en archivo ZIP** → nómbralo `subir-a-netlify.zip` y muévelo a la raíz del repo. Comprime lo de adentro de `dist`, no la carpeta `dist`: `index.html` tiene que quedar en la raíz del zip.

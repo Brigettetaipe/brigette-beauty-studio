@@ -100,7 +100,7 @@ Si te piden publicar o desplegar, sigue **DESPLIEGUE.md** paso a paso (también 
 | Netlify | `https://brigette-beauty-studio.netlify.app` |
 | Vercel | `https://brigette-beauty-studio.vercel.app` |
 
-`subir-a-netlify.zip` es la página lista para arrastrar a Netlify Drop (generada el 2026-12-09). **Si cambias la página, vuelve a generarlo** con `npm run build && cd dist && zip -r ../subir-a-netlify.zip . && cd ..` y súbelo junto con el cambio.
+`subir-a-netlify.zip` es la página lista para arrastrar a Netlify Drop (generada el 2026-12-09). **Si cambias la página, vuelve a generarlo** con `npm run build && rm -f subir-a-netlify.zip && cd dist && zip -r ../subir-a-netlify.zip . && cd ..` y súbelo junto con el cambio.
 
 Estado al 2026-12-09: aún no está publicada. Repo: `Brigettetaipe/brigette-beauty-studio`, rama `main`.
 
